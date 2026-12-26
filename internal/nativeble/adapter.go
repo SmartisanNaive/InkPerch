@@ -5,14 +5,18 @@ import (
 	"errors"
 	"fmt"
 	"inkperch/internal/link"
+	"os"
+	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 	"tinygo.org/x/bluetooth"
 )
 
 var serviceUUID, _ = bluetooth.ParseUUID(link.ServiceID)
+var reversedServiceUUID = bluetooth.NewUUID(serviceUUID.BytesLittleEndian())
 var charUUID, _ = bluetooth.ParseUUID(link.CharacteristicID)
 
 type Adapter struct {
@@ -39,21 +43,53 @@ func (r *Adapter) enable() error {
 	r.enabled = true
 	return nil
 }
+
+func matchesInkPerch(res bluetooth.ScanResult) bool {
+	if res.HasServiceUUID(serviceUUID) || res.HasServiceUUID(reversedServiceUUID) {
+		return true
+	}
+	return strings.EqualFold(strings.TrimSpace(res.LocalName()), "InkPerch")
+}
+
+func writeScanLog(lines []string) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return
+	}
+	dir := filepath.Join(home, ".inkperch")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return
+	}
+	body := fmt.Sprintf("scan at %s\n%s\n", time.Now().Format(time.RFC3339), strings.Join(lines, "\n"))
+	_ = os.WriteFile(filepath.Join(dir, "ble-scan.log"), []byte(body), 0600)
+}
+
 func (r *Adapter) Scan(ctx context.Context) ([]link.DeviceInfo, error) {
 	if err := r.enable(); err != nil {
 		return nil, err
 	}
 	var mu sync.Mutex
 	found := map[string]bluetooth.Address{}
+	names := map[string]string{}
+	seen := map[string]string{}
 	finished := make(chan error, 1)
 	// Scan blocks until StopScan. Callbacks can originate on a native thread.
 	go func() {
 		finished <- r.adapter.Scan(func(_ *bluetooth.Adapter, res bluetooth.ScanResult) {
-			if !res.HasServiceUUID(serviceUUID) {
-				return
-			}
+			id := res.Address.String()
+			name := strings.TrimSpace(res.LocalName())
+			uuids := res.ServiceUUIDs()
+			matched := matchesInkPerch(res)
 			mu.Lock()
-			found[res.Address.String()] = res.Address
+			if name != "" || len(uuids) > 0 || matched {
+				seen[id] = fmt.Sprintf("id=%s rssi=%d name=%q uuids=%v match=%t", id, res.RSSI, name, uuids, matched)
+			}
+			if matched {
+				found[id] = res.Address
+				if name != "" {
+					names[id] = name
+				}
+			}
 			mu.Unlock()
 		})
 	}()
@@ -67,20 +103,32 @@ func (r *Adapter) Scan(ctx context.Context) ([]link.DeviceInfo, error) {
 		_ = r.adapter.StopScan()
 		return nil, ctx.Err()
 	}
+	mu.Lock()
+	lines := make([]string, 0, len(seen))
+	for _, line := range seen {
+		lines = append(lines, line)
+	}
+	sort.Strings(lines)
+	writeScanLog(lines)
 	if err != nil {
+		mu.Unlock()
 		return nil, err
 	}
-	mu.Lock()
-	defer mu.Unlock()
 	list := []link.DeviceInfo{}
 	r.peers = map[string]bluetooth.Address{}
 	for id, addr := range found {
 		r.peers[id] = addr
-		list = append(list, link.DeviceInfo{ID: id, Name: "InkPerch"})
+		name := names[id]
+		if name == "" {
+			name = "InkPerch"
+		}
+		list = append(list, link.DeviceInfo{ID: id, Name: name})
 	}
+	mu.Unlock()
 	sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
 	return list, nil
 }
+
 func (r *Adapter) Connect(id string) (connectionResult link.Connection, limitResult int, err error) {
 	if err = r.enable(); err != nil {
 		return nil, 0, err
@@ -101,6 +149,17 @@ func (r *Adapter) Connect(id string) (connectionResult link.Connection, limitRes
 	services, err := d.DiscoverServices([]bluetooth.UUID{serviceUUID})
 	if err != nil {
 		return nil, 0, err
+	}
+	if len(services) == 0 {
+		all, allErr := d.DiscoverServices(nil)
+		if allErr == nil {
+			for _, svc := range all {
+				if svc.UUID() == serviceUUID || svc.UUID() == reversedServiceUUID {
+					services = append(services, svc)
+					break
+				}
+			}
+		}
 	}
 	if len(services) != 1 {
 		return nil, 0, errors.New("未发现 InkPerch 服务")
