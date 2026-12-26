@@ -32,5 +32,5 @@
   ],
   "display": {"orientation": "portrait"},
   "permissions": ["ble"],
-  "requires": ["ble", "up", "down", "ok", "right"]
+  "requires": ["up", "down", "ok", "right"]
 }

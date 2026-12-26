@@ -17,9 +17,11 @@ out = root.parent / 'build' / ('xtapp-test' if args.test else 'xtapp-preview')
 manifest = json.loads((src / 'manifest.json').read_text(encoding='utf-8'))
 manifest['app_id'] += '.preview'
 manifest['display_name'] = 'InkPerch 预览'
-manifest['requires'].remove('ble')
-manifest['requires'].append('left')
-manifest['permissions'].remove('ble')
+if 'ble' in manifest.get('requires', []):
+  manifest['requires'].remove('ble')
+manifest.setdefault('requires', []).append('left')
+if 'ble' in manifest.get('permissions', []):
+  manifest['permissions'].remove('ble')
 (out / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 copyfile(src / 'domain/receiver.lua', out / 'domain/receiver.lua')
 if (src / 'ui/board.lua').is_file():
