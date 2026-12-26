@@ -1,18 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 type Row = { i: string; p: string; s: string; t: string; x?: string };
-type QuotaWindow = { l: string; r: number; t?: string };
-type Quota = {
-  n: string;
-  p?: string;
-  b?: string;
-  c?: boolean;
-  w?: QuotaWindow[];
-};
 type State = {
   ok: boolean;
   rows: Row[];
-  quotas: Quota[];
   pending: number;
   bluetooth: {
     state: string;
@@ -41,7 +32,6 @@ const labels: Record<string, string> = {
 const initial: State = {
   ok: false,
   rows: [],
-  quotas: [],
   pending: 0,
   bluetooth: { state: "off", name: "", error: "", synced: "" },
   devices: [],
@@ -53,7 +43,6 @@ function App() {
   const [s, setS] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [settings, setSettings] = useState(false);
-  const [allQuotas, setAllQuotas] = useState(false);
   const [error, setError] = useState("");
   const [alias, setAlias] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -184,58 +173,6 @@ function App() {
           <button className="quiet danger" onClick={() => act("Forget")}>
             忘记设备
           </button>
-        </section>
-      )}
-      {s.quotas.length > 0 && (
-        <section className="quotas" aria-label="Magpie 额度">
-          <div className="quotas-head">
-            <h2>额度</h2>
-            {s.quotas.length > 2 && (
-              <button
-                className="quiet"
-                onClick={() => setAllQuotas(!allQuotas)}
-              >
-                {allQuotas ? "收起" : `全部 ${s.quotas.length} 项`}
-              </button>
-            )}
-          </div>
-          {(allQuotas ? s.quotas : s.quotas.slice(0, 2)).map((q, idx) => (
-            <div
-              className={q.c ? "quota-card active" : "quota-card"}
-              key={`${q.n}-${idx}`}
-            >
-              <div className="quota-title">
-                {q.c && <span className="dot online" title="当前使用"></span>}
-                <strong>{q.n}</strong>
-                {q.p && <span className="quota-plan">{q.p}</span>}
-                {q.b && <span className="quota-balance">{q.b}</span>}
-              </div>
-              {q.w && q.w.length > 0 && (
-                <div className="quota-windows">
-                  {q.w.map((w) => (
-                    <div className="quota-win" key={w.l}>
-                      <div className="quota-win-meta">
-                        <span>{w.l}</span>
-                        <span className="quota-pct">
-                          {w.r}%{w.t ? ` · ${w.t}` : ""}
-                        </span>
-                      </div>
-                      <div className="quota-track">
-                        <div
-                          className={
-                            w.r <= 10 ? "quota-fill low" : "quota-fill"
-                          }
-                          style={{
-                            width: `${Math.max(0, Math.min(100, w.r))}%`,
-                          }}
-                        ></div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
         </section>
       )}
       <section className="sessions" aria-label="会话列表">

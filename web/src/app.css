@@ -127,82 +127,6 @@ button:hover:not(:disabled) {
 h2 {
   flex: 1;
 }
-.quotas {
-  margin-top: 14px;
-}
-.quotas-head {
-  display: flex;
-  align-items: center;
-  margin-bottom: 8px;
-}
-.quotas-head button {
-  font-size: 11px;
-  padding: 2px 4px;
-}
-.quota-card {
-  border: 1px solid #dedfd9;
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: #fff;
-  margin-bottom: 6px;
-}
-.quota-card.active {
-  border-color: #b7c9bd;
-}
-.quota-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-}
-.quota-title strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.quota-plan {
-  font-size: 10px;
-  color: #77796f;
-  background: #f0f0ec;
-  padding: 1px 6px;
-  border-radius: 4px;
-}
-.quota-balance {
-  margin-left: auto;
-  font-size: 12px;
-  font-weight: 600;
-  color: #358a60;
-}
-.quota-windows {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 10px;
-  margin-top: 8px;
-}
-.quota-win-meta {
-  display: flex;
-  justify-content: space-between;
-  font-size: 10px;
-  color: #6a6c63;
-  margin-bottom: 4px;
-}
-.quota-pct {
-  font-variant-numeric: tabular-nums;
-}
-.quota-track {
-  height: 4px;
-  background: #e6e7e1;
-  border-radius: 2px;
-  overflow: hidden;
-}
-.quota-fill {
-  height: 100%;
-  background: #358a60;
-  border-radius: 2px;
-}
-.quota-fill.low {
-  background: #b33d36;
-}
 .summary {
   margin: 22px 0 10px;
 }
@@ -325,18 +249,10 @@ footer {
     color: #e3e4dd;
   }
   .device,
-  .quota-card,
   .settings,
   button {
     background: #2b2d28;
     border-color: #44463e;
-  }
-  .quota-plan {
-    background: #373932;
-    color: #b7b8af;
-  }
-  .quota-track {
-    background: #3b3d36;
   }
   .row.pending {
     background: #454237;

@@ -15,7 +15,6 @@ import (
 type View struct {
 	OK        bool              `json:"ok"`
 	Rows      []board.Row       `json:"rows"`
-	Quotas    []board.Quota     `json:"quotas"`
 	Pending   int               `json:"pending"`
 	Bluetooth link.Status       `json:"bluetooth"`
 	Devices   []link.DeviceInfo `json:"devices"`
@@ -49,7 +48,7 @@ func NewApp(home, helper string, adapter link.Adapter) (*App, error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	a := &App{home: home, helper: helper, store: store, radio: link.New(adapter), ctx: ctx, cancel: cancel, view: View{Rows: []board.Row{}, Quotas: []board.Quota{}, Devices: []link.DeviceInfo{}, Projects: map[string]string{}, Message: "正在读取 Magpie…"}}
+	a := &App{home: home, helper: helper, store: store, radio: link.New(adapter), ctx: ctx, cancel: cancel, view: View{Rows: []board.Row{}, Devices: []link.DeviceInfo{}, Projects: map[string]string{}, Message: "正在读取 Magpie…"}}
 	config := os.Getenv("CLAUDE_CONFIG_DIR")
 	if config == "" {
 		user, err := os.UserHomeDir()
@@ -131,7 +130,6 @@ func (a *App) refresh() {
 	}
 	a.view.Projects = names
 	a.view.Rows = snap.Rows
-	a.view.Quotas = append([]board.Quota{}, a.quotas...)
 	n := snap.Count()
 	changed := a.view.Pending != n
 	a.view.Pending = n
