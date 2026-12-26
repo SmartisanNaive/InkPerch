@@ -1,6 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-type Row = { i: string; p: string; s: string; t: string; x?: string };
+type Row = {
+  i: string;
+  p: string;
+  s: string;
+  t: string;
+  b?: string;
+  m?: string;
+};
 type State = {
   ok: boolean;
   rows: Row[];
@@ -220,7 +227,7 @@ function App() {
               <span className={`status ${r.s}`}>{labels[r.s]}</span>
             </div>
             <div className="row-meta">
-              <span>{r.x || ""}</span>
+              <span>{[r.m, r.b].filter(Boolean).join(" · ")}</span>
               <time>{r.t || ""}</time>
             </div>
           </article>

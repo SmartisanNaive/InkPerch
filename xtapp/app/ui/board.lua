@@ -358,32 +358,29 @@ function M.draw(ctx, g, vm)
 
     local cardY, cardH = 246, 364
     g:rect(M_PAD, cardY, inner, cardH, { radius = 12, line_width = 1, color = 15 })
-    drawText(g, M_PAD + 20, cardY + 16, inner - 40, noteH, '项目', {
+    drawText(g, M_PAD + 20, cardY + 12, inner - 40, noteH, '项目', {
       font = noteFont,
       color = 15,
       valign = 'middle',
       wrap = 'none',
     })
-    g:text_box(M_PAD + 20, cardY + 46, inner - 40, titleH * 2 + 8, r.p, {
+    g:text_box(M_PAD + 20, cardY + 38, inner - 40, titleH + 6, r.p, {
       font = titleFont,
       color = 15,
       bold = true,
-      wrap = 'char',
+      wrap = 'none',
       overflow = 'ellipsis',
     })
 
-    local rowY = cardY + 132
+    local rowY = cardY + 90
     rule(g, M_PAD + 20, rowY, inner - 40, 15)
-    drawText(
-      g,
-      M_PAD + 20,
-      rowY + 18,
-      120,
-      bodyH,
-      '编号',
-      { font = noteFont, color = 15, valign = 'middle', wrap = 'none' }
-    )
-    drawText(g, M_PAD + 140, rowY + 18, inner - 160, bodyH, '#' .. r.i, {
+    drawText(g, M_PAD + 20, rowY + 10, 120, bodyH, '编号', {
+      font = noteFont,
+      color = 15,
+      valign = 'middle',
+      wrap = 'none',
+    })
+    drawText(g, M_PAD + 140, rowY + 10, inner - 160, bodyH, '#' .. r.i, {
       font = bodyFont,
       color = 15,
       bold = true,
@@ -394,18 +391,32 @@ function M.draw(ctx, g, vm)
       overflow = 'ellipsis',
     })
 
-    rowY = rowY + 72
+    rowY = rowY + 52
     rule(g, M_PAD + 20, rowY, inner - 40, 15)
-    drawText(
-      g,
-      M_PAD + 20,
-      rowY + 18,
-      120,
-      bodyH,
-      '更新时间',
-      { font = noteFont, color = 15, valign = 'middle', wrap = 'none' }
-    )
-    drawText(g, M_PAD + 140, rowY + 18, inner - 160, bodyH, r.t, {
+    drawText(g, M_PAD + 20, rowY + 10, 120, bodyH, '分支', {
+      font = noteFont,
+      color = 15,
+      valign = 'middle',
+      wrap = 'none',
+    })
+    drawText(g, M_PAD + 140, rowY + 10, inner - 160, bodyH, (r.b and r.b ~= '') and r.b or '—', {
+      font = bodyFont,
+      color = 15,
+      align = 'right',
+      valign = 'middle',
+      wrap = 'none',
+      overflow = 'ellipsis',
+    })
+
+    rowY = rowY + 52
+    rule(g, M_PAD + 20, rowY, inner - 40, 15)
+    drawText(g, M_PAD + 20, rowY + 10, 120, bodyH, '更新时间', {
+      font = noteFont,
+      color = 15,
+      valign = 'middle',
+      wrap = 'none',
+    })
+    drawText(g, M_PAD + 140, rowY + 10, inner - 160, bodyH, r.t, {
       font = bodyFont,
       color = 15,
       tabular = true,
@@ -415,25 +426,27 @@ function M.draw(ctx, g, vm)
       overflow = 'ellipsis',
     })
 
-    rowY = rowY + 72
+    rowY = rowY + 52
     rule(g, M_PAD + 20, rowY, inner - 40, 15)
-    drawText(
-      g,
-      M_PAD + 20,
-      rowY + 18,
-      120,
-      bodyH,
-      '当前工具',
-      { font = noteFont, color = 15, valign = 'middle', wrap = 'none' }
-    )
-    drawText(g, M_PAD + 140, rowY + 18, inner - 160, bodyH, r.x or '', {
-      font = bodyFont,
+    drawText(g, M_PAD + 20, rowY + 10, inner - 40, noteH, '任务摘要', {
+      font = noteFont,
       color = 15,
-      align = 'right',
       valign = 'middle',
       wrap = 'none',
-      overflow = 'ellipsis',
     })
+    g:text_box(
+      M_PAD + 20,
+      rowY + 38,
+      inner - 40,
+      bodyH * 2 + 8,
+      (r.m and r.m ~= '') and r.m or '暂无摘要',
+      {
+        font = bodyFont,
+        color = 15,
+        wrap = 'char',
+        overflow = 'ellipsis',
+      }
+    )
 
     drawText(
       g,
@@ -591,7 +604,14 @@ function M.draw(ctx, g, vm)
         })
       end
 
-      local meta = '#' .. item.i .. (item.x and (' · ' .. item.x) or '')
+      local partsMeta = { '#' .. item.i }
+      if item.m and item.m ~= '' then
+        partsMeta[#partsMeta + 1] = item.m
+      end
+      if item.b and item.b ~= '' then
+        partsMeta[#partsMeta + 1] = item.b
+      end
+      local meta = table.concat(partsMeta, ' · ')
       drawText(g, titleX, y + 50, inner - 132, noteH, meta, {
         font = noteFont,
         color = ink,

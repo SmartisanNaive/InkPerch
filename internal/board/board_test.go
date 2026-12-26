@@ -172,6 +172,52 @@ func TestBuildQuotas(t *testing.T) {
 	}
 }
 
+func TestSessionEndAndDeadProcessFiltered(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	livePID := 4242
+	deadPID := 9999
+	procs := map[int]ProcInfo{
+		livePID: {PPID: 1, Start: "Sat Dec 26 17:00:00 2026", IsAgent: true},
+	}
+
+	if err := Collect(dir, strings.NewReader(`{"session_id":"live-1","hook_event_name":"UserPromptSubmit","prompt":"修复蓝牙扫描\n换行测试"}`), now); err != nil {
+		t.Fatal(err)
+	}
+	// Stamp livePID directly onto the saved event file.
+	pLive := filepath.Join(dir, Key("live-1"))
+	var ev Event
+	b, _ := os.ReadFile(pLive)
+	_ = json.Unmarshal(b, &ev)
+	ev.PID = livePID
+	ev.ProcStart = "Sat Dec 26 17:00:00 2026"
+	_ = Save(pLive, ev)
+
+	// Dead PID event should be filtered out.
+	if err := Save(filepath.Join(dir, Key("dead-1")), Event{State: "done", PID: deadPID, ProcStart: "Sat Dec 26 16:00:00 2026", At: now}); err != nil {
+		t.Fatal(err)
+	}
+
+	// SessionEnd after done should mark Ended=true and hide the session.
+	if err := Collect(dir, strings.NewReader(`{"session_id":"ended-1","hook_event_name":"Stop"}`), now); err != nil {
+		t.Fatal(err)
+	}
+	if err := Collect(dir, strings.NewReader(`{"session_id":"ended-1","hook_event_name":"SessionEnd"}`), now.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+
+	sessions := []Session{
+		{Agent: "claude", ID: "live-1", Cwd: ".", Title: "fallback title", Last: now},
+		{Agent: "claude", ID: "dead-1", Cwd: ".", Last: now},
+		{Agent: "claude", ID: "ended-1", Cwd: ".", Last: now},
+		{Agent: "claude", ID: "stale-unknown", Cwd: ".", Title: "旧会话", Last: now.Add(-3 * time.Hour)},
+	}
+	snap, _ := BuildWithProcs(sessions, dir, nil, procs)
+	if len(snap.Rows) != 1 || snap.Rows[0].Summary != "修复蓝牙扫描 换行测试" {
+		t.Fatalf("unexpected rows: %#v", snap.Rows)
+	}
+}
+
 func TestHooksPreserveUserSettings(t *testing.T) {
 	home := t.TempDir()
 	path := filepath.Join(home, "settings.json")

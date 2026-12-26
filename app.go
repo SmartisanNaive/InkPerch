@@ -119,7 +119,7 @@ func (a *App) refresh() {
 		a.mu.Unlock()
 		return
 	}
-	snap, projects := board.Build(a.sessions, filepath.Join(a.home, "events"), a.store.Aliases())
+	snap, projects := board.BuildWithProcs(a.sessions, filepath.Join(a.home, "events"), a.store.Aliases(), board.LiveProcs())
 	snap.OK = a.view.OK
 	if len(a.quotas) > 0 {
 		snap.Quotas = append([]board.Quota(nil), a.quotas...)

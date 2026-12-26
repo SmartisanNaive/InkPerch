@@ -285,7 +285,8 @@ function on_draw(ctx, g)
         LABELS[item.s] or '未知',
         { font = nFont, color = ink, bold = isPend, align = 'center', valign = 'middle', wrap = 'none' }
       )
-      local meta = '#' .. tostring(item.i or '') .. (item.x and (' · ' .. item.x) or '')
+      local sub = item.m or item.b
+      local meta = '#' .. tostring(item.i or '') .. (sub and (' · ' .. sub) or '')
       g:text_box(
         tX,
         y + 50,

@@ -76,7 +76,7 @@ local function syncLockBoard(ctx)
   local items = {}
   for i = 1, math.min(4, #data.rows) do
     local r = data.rows[i]
-    items[i] = { i = r.i, p = r.p, s = r.s, t = r.t, x = r.x }
+    items[i] = { i = r.i, p = r.p, s = r.s, t = r.t, b = r.b, m = r.m }
   end
   ctx.state.lock_board = {
     status = status,
@@ -138,9 +138,10 @@ local function publishWidget(ctx)
         snap[p .. '_pend'] = 1
       end
       snap[p .. '_st'] = labels[r.s] or '未知'
+      local sub = r.m or r.b
       snap[p .. '_meta'] = '#'
         .. r.i
-        .. (r.x and (' · ' .. r.x) or '')
+        .. (sub and (' · ' .. sub) or '')
         .. (r.t ~= '' and ('  ' .. r.t) or '')
     end
   end
@@ -177,7 +178,7 @@ local function refresh(ctx)
   local last = detail and selected or first + pageSize(ctx) - 1
   for i = math.max(1, first), math.min(last, #data.rows) do
     local r = data.rows[i]
-    parts[#parts + 1] = table.concat({ r.i, r.p, r.t, r.s, r.x or '' }, '\1')
+    parts[#parts + 1] = table.concat({ r.i, r.p, r.t, r.s, r.b or '', r.m or '' }, '\1')
   end
   for _, q in ipairs(data.quotas or {}) do
     local ws = {}

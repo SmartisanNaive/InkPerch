@@ -90,7 +90,8 @@ local function validate(msg)
       or not clock(r.t)
       or type(r.u) ~= 'number'
       or r.u % 1 ~= 0
-      or (r.x ~= nil and not text(r.x))
+      or (r.b ~= nil and not text(r.b))
+      or (r.m ~= nil and not text(r.m))
     then
       return
     end

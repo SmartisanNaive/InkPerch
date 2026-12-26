@@ -43,7 +43,7 @@
 
 - **Magpie 负责发现会话与额度**：调用本机 `magpie sessions --limit 100 --json` 筛选近 24 小时内的 Claude Code 会话，并定期读取 `magpie quota --json` 同步当前账号剩余额度与重置时间。
 - **Claude Code Hooks 补充实时状态**：区分 `运行中`、`待授权`、`待回复`、`本轮结束` 和 `失败`。
-- **BLE 只传最小摘要**：每次同步只发送短编号、项目简称/别名、状态、时间和当前工具名，不传代码、对话内容或完整路径（详见 [BLE 协议](PROTOCOL.md)）。
+- **BLE 只传最小摘要**：每次同步只发送短编号、项目简称/别名、Git 分支、状态、时间、任务短摘要和 Magpie 额度，不传代码、对话正文或完整路径（详见 [BLE 协议](PROTOCOL.md)）。
 
 <p align="center">
   <img src="docs/images/states-strip.png" width="720" alt="X4 Classic 三种空/异常状态插画：等待连接、暂无活跃会话、已断开或数据源不可用">

@@ -51,7 +51,8 @@ func encodeSnapshot(v board.Snapshot) ([]byte, error) {
 	v.Rows = slices.Clone(v.Rows)
 	for i := range v.Rows {
 		row := &v.Rows[i]
-		row.Tool = shorten(row.Tool, 24)
+		row.Branch = shorten(row.Branch, 24)
+		row.Summary = shorten(row.Summary, 48)
 		row.Project = shorten(row.Project, 48)
 	}
 	data, err = json.Marshal(v)
@@ -61,6 +62,20 @@ func encodeSnapshot(v board.Snapshot) ([]byte, error) {
 	v.Quotas = slices.Clone(v.Quotas)
 	for i := range v.Quotas {
 		v.Quotas[i].Name = shorten(v.Quotas[i].Name, 24)
+	}
+	for i := range v.Rows {
+		row := &v.Rows[i]
+		row.Branch = shorten(row.Branch, 12)
+		row.Summary = shorten(row.Summary, 24)
+		row.Project = shorten(row.Project, 30)
+	}
+	data, err = json.Marshal(v)
+	if err != nil || len(data) <= maxPayload {
+		return data, err
+	}
+	for i := range v.Rows {
+		v.Rows[i].Summary = ""
+		v.Rows[i].Branch = ""
 	}
 	return json.Marshal(v)
 }

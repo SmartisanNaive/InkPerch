@@ -17,7 +17,7 @@ func TestFullBoardFitsReader(t *testing.T) {
 	long := strings.Repeat("阅读", 10)
 	v := board.Snapshot{OK: true, At: "12:30"}
 	for i := 0; i < 100; i++ {
-		v.Rows = append(v.Rows, board.Row{ID: fmt.Sprintf("%06x", i), Project: long, Tool: long, Time: "12:29", State: "reply", Updated: 1798200000})
+		v.Rows = append(v.Rows, board.Row{ID: fmt.Sprintf("%06x", i), Project: long, Branch: "main", Summary: long, Time: "12:29", State: "reply", Updated: 1798200000})
 	}
 	var p packets
 	s := sender{writer: &p, limit: 20}
@@ -32,7 +32,7 @@ func TestFullBoardFitsReader(t *testing.T) {
 	if err := json.Unmarshal(b.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if b.Len() > 16384 || got.Count() != 100 || got.Rows[99].ID != "000063" || strings.Contains(b.String(), "�") || v.Rows[0].Project != long || v.Rows[0].Tool != long {
+	if b.Len() > 16384 || got.Count() != 100 || got.Rows[99].ID != "000063" || strings.Contains(b.String(), "�") || v.Rows[0].Project != long || v.Rows[0].Summary != long {
 		t.Fatal("incomplete snapshot or mutated desktop")
 	}
 }

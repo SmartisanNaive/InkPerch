@@ -20,7 +20,7 @@ func TestLuaInterop(t *testing.T) {
 	snap := board.Snapshot{
 		OK: true,
 		Rows: []board.Row{
-			{ID: "a1b2c3", Project: "阅读器", State: "auth", Time: "14:31", Updated: 123, Tool: "Bash"},
+			{ID: "a1b2c3", Project: "阅读器", State: "auth", Time: "14:31", Updated: 123, Branch: "main", Summary: "修复蓝牙重连"},
 		},
 		Quotas: []board.Quota{
 			{

@@ -24,7 +24,8 @@ type Row struct {
 	State   string `json:"s"`
 	Time    string `json:"t"`
 	Updated int64  `json:"u"`
-	Tool    string `json:"x,omitempty"`
+	Branch  string `json:"b,omitempty"`
+	Summary string `json:"m,omitempty"`
 }
 type QuotaWindow struct {
 	Label     string `json:"l"`
@@ -68,8 +69,8 @@ func (s Snapshot) Count() int {
 }
 
 type Session struct {
-	Agent, ID, Cwd string
-	Last           time.Time
+	Agent, ID, Cwd, Title string
+	Last                  time.Time
 }
 
 func (s Session) IsClaude() bool { return s.Agent == "claude" && s.ID != "" }
@@ -276,21 +277,109 @@ func Label(s string) string {
 	r := []rune(s)
 	return string(r[:min(len(r), 20)])
 }
+
+type gitInfo struct {
+	Repo, Branch string
+}
+
+func resolveGit(cwd string, cache map[string]gitInfo) gitInfo {
+	if cwd == "" {
+		return gitInfo{}
+	}
+	if info, ok := cache[cwd]; ok {
+		return info
+	}
+	var info gitInfo
+	ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "git", "-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir", "--abbrev-ref", "HEAD").Output()
+	if err == nil {
+		lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+		if len(lines) >= 2 {
+			common := strings.TrimSpace(lines[0])
+			if common != "" {
+				info.Repo = Label(filepath.Base(filepath.Dir(common)))
+			}
+			br := cleanText(lines[1], 24)
+			if br != "" && br != "HEAD" {
+				info.Branch = br
+			}
+		}
+	}
+	cache[cwd] = info
+	return info
+}
+
+func cleanSummary(s string, maxRunes int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	return cleanText(s, maxRunes)
+}
+
+var failureLabels = map[string]string{
+	"rate_limit":            "触发限流",
+	"authentication_failed": "认证失败",
+	"billing_error":         "余额不足",
+	"server_error":          "服务异常",
+}
+
 func Build(sessions []Session, dir string, aliases map[string]string) (Snapshot, map[string]string) {
+	return BuildWithProcs(sessions, dir, aliases, nil)
+}
+
+func BuildWithProcs(sessions []Session, dir string, aliases map[string]string, procs map[int]ProcInfo) (Snapshot, map[string]string) {
 	snap := Snapshot{OK: true, Rows: []Row{}}
 	projects := map[string]string{}
+	gitCache := map[string]gitInfo{}
+	hasLiveAgent := false
+	for _, p := range procs {
+		if p.IsAgent {
+			hasLiveAgent = true
+			break
+		}
+	}
 	// Magpie changes list order as sessions run. Assign colliding prefixes
 	// deterministically so that selection never switches to a different task.
 	ordered := append([]Session(nil), sessions...)
 	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].ID < ordered[j].ID })
 	seen := map[string]bool{}
-	cutoff := time.Now().Add(-24 * time.Hour)
+	now := time.Now()
+	cutoff := now.Add(-24 * time.Hour)
 	for _, s := range ordered {
 		if !s.IsClaude() || seen[s.ID] {
 			continue
 		}
 		seen[s.ID] = true
 		key := Key(s.ID)
+		var event Event
+		hasEvent := false
+		if b, e := os.ReadFile(filepath.Join(dir, key)); e == nil && json.Unmarshal(b, &event) == nil && event.At.After(cutoff) {
+			hasEvent = true
+		}
+		if hasEvent && event.Ended {
+			continue
+		}
+		if hasEvent && procs != nil && event.PID > 0 {
+			p, alive := procs[event.PID]
+			if !alive || (event.ProcStart != "" && p.Start != event.ProcStart) {
+				continue
+			}
+		}
+
+		state := "unknown"
+		at := s.Last
+		if hasEvent {
+			switch event.State {
+			case "auth", "reply", "run", "fail", "done", "unknown":
+				state = event.State
+				at = event.At
+			}
+		}
+		if state == "unknown" && procs != nil {
+			if !hasLiveAgent || (!s.Last.IsZero() && now.Sub(s.Last) > 2*time.Hour) {
+				continue
+			}
+		}
+
 		id := key[:6]
 		for n := 7; ; n++ {
 			if _, ok := projects[id]; !ok {
@@ -298,25 +387,42 @@ func Build(sessions []Session, dir string, aliases map[string]string) (Snapshot,
 			}
 			id = key[:n]
 		}
+		git := resolveGit(s.Cwd, gitCache)
 		project := Key(s.Cwd)
 		if s.Cwd == "" {
 			project = key
 		}
 		projects[id] = project
-		name := Label(filepath.Base(s.Cwd))
+		name := git.Repo
+		if name == "" {
+			name = Label(filepath.Base(s.Cwd))
+		}
 		if a := Label(aliases[project]); a != "" {
 			name = a
 		}
-		r := Row{ID: id, Project: name, State: "unknown"}
-		at := s.Last
-		var event Event
-		if b, e := os.ReadFile(filepath.Join(dir, key)); e == nil && json.Unmarshal(b, &event) == nil && event.At.After(cutoff) {
-			switch event.State {
-			case "auth", "reply", "run", "fail", "done", "unknown":
-				r.State = event.State
-				r.Tool = Label(event.Tool)
-				at = event.At
+		summary := ""
+		if state == "fail" && event.Error != "" {
+			if mapped, ok := failureLabels[event.Error]; ok {
+				summary = mapped
+			} else {
+				summary = cleanSummary(event.Error, 24)
 			}
+		}
+		if summary == "" {
+			summary = cleanSummary(event.Prompt, 28)
+		}
+		if summary == "" {
+			summary = cleanSummary(s.Title, 28)
+		}
+		if summary == "" && (state == "auth" || state == "reply") && event.Tool != "" {
+			summary = "确认 " + Label(event.Tool)
+		}
+		r := Row{
+			ID:      id,
+			Project: name,
+			State:   state,
+			Branch:  git.Branch,
+			Summary: summary,
 		}
 		if !at.IsZero() {
 			r.Time = at.Local().Format("15:04")
@@ -338,8 +444,11 @@ func Build(sessions []Session, dir string, aliases map[string]string) (Snapshot,
 }
 
 type Event struct {
-	State, Tool string
-	At          time.Time
+	State, Tool, Prompt, Error string
+	PID                        int
+	ProcStart                  string
+	Ended                      bool
+	At                         time.Time
 }
 type input struct {
 	ID     string `json:"session_id"`
@@ -347,6 +456,8 @@ type input struct {
 	Tool   string `json:"tool_name"`
 	Agent  string `json:"agent_id"`
 	Notice string `json:"notification_type"`
+	Prompt string `json:"prompt"`
+	Error  string `json:"error"`
 }
 
 func Collect(dir string, in io.Reader, at time.Time) error {
@@ -359,7 +470,9 @@ func Collect(dir string, in io.Reader, at time.Time) error {
 	}
 	e := Event{At: at, State: "run"}
 	switch h.Name {
-	case "UserPromptSubmit", "PostToolUse", "PostToolUseFailure", "PermissionDenied", "ElicitationResult":
+	case "UserPromptSubmit":
+		e.Prompt = cleanSummary(h.Prompt, 32)
+	case "PostToolUse", "PostToolUseFailure", "PermissionDenied", "ElicitationResult":
 	case "PreToolUse", "PermissionRequest":
 		e.Tool = Label(h.Tool)
 		if h.Name == "PermissionRequest" {
@@ -383,10 +496,15 @@ func Collect(dir string, in io.Reader, at time.Time) error {
 		e.State = "done"
 	case "StopFailure":
 		e.State = "fail"
+		e.Error = cleanText(h.Error, 24)
 	case "SessionEnd":
 		e.State = "unknown"
+		e.Ended = true
 	default:
 		return nil
+	}
+	if !e.Ended {
+		e.PID, e.ProcStart = findClaudeAncestor()
 	}
 	// Async hooks run in separate processes. Serialize the entire read/compare/replace,
 	// not just the final rename. A single lock file also keeps disk usage bounded.
@@ -404,8 +522,17 @@ func Collect(dir string, in io.Reader, at time.Time) error {
 	path := filepath.Join(dir, Key(h.ID))
 	var prev Event
 	if data, err := os.ReadFile(path); err == nil && json.Unmarshal(data, &prev) == nil {
-		if !prev.At.Before(at) || h.Name == "SessionEnd" && (prev.State == "done" || prev.State == "fail") {
+		if !prev.At.Before(at) {
 			return nil
+		}
+		if e.Ended && (prev.State == "done" || prev.State == "fail") {
+			e.State = prev.State
+		}
+		if e.Prompt == "" {
+			e.Prompt = prev.Prompt
+		}
+		if e.PID == 0 {
+			e.PID, e.ProcStart = prev.PID, prev.ProcStart
 		}
 		if h.Name == "Notification" {
 			if prev.State == "reply" && e.State == "auth" {

@@ -72,7 +72,7 @@ local ctx = {
             { n = 'Jiji API', b = '$12.34' },
           },
           rows = {
-            { i = 'a', p = '项目', s = 'done', t = '10:00', u = 1 },
+            { i = 'a', p = '项目', s = 'done', t = '10:00', u = 1, b = 'main', m = '补全单元测试' },
           },
         }
       end
