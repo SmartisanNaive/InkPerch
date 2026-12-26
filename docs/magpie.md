@@ -63,6 +63,18 @@ open --env "INKPERCH_MAGPIE=$MAGPIE" "dist/darwin-$(go env GOARCH)/InkPerch.app"
 
 > 如果平时通过 `CLAUDE_CONFIG_DIR` 使用自定义 Claude Code 配置目录，启动应用时带上同一变量即可，例如 `open --env "CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR" /Applications/InkPerch.app`。
 
+### 通过 Magpie 插件统一管理（Claude Code + Antigravity）
+
+仓库的 [`plugin/`](../plugin/) 目录同时提供了 Antigravity（`plugin.json` + `hooks.json`）和 Claude Code（`.claude-plugin/plugin.json` + `hooks/hooks.json`）插件定义，Hook 命令默认指向 `/Applications/InkPerch.app/Contents/Resources/inkperch-hook`。
+
+如果想在 Magpie 的 **Library › Claude plugins** 里统一开关，可以直接导入该目录（记得先在 InkPerch 面板里移除内置 Hook，避免重复上报）：
+
+```sh
+magpie library plugin import /你的路径/InkPerch/plugin
+```
+
+如果 Magpie 中只分发了 Claude Code 而未启用 Antigravity，也可以直接用 Antigravity 安装同一个目录：`agy plugin install /你的路径/InkPerch/plugin`。
+
 ## 5. 常见问题排查
 
 | 现象 | 怎么看 |

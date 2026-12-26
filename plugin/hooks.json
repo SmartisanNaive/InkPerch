@@ -1,0 +1,56 @@
+{
+  "inkperch": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "'/Applications/InkPerch.app/Contents/Resources/inkperch-hook' hook",
+        "timeout": 5
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "'/Applications/InkPerch.app/Contents/Resources/inkperch-hook' hook",
+        "timeout": 5
+      }
+    ],
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "'/Applications/InkPerch.app/Contents/Resources/inkperch-hook' hook",
+        "timeout": 5
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "'/Applications/InkPerch.app/Contents/Resources/inkperch-hook' hook",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "'/Applications/InkPerch.app/Contents/Resources/inkperch-hook' hook",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "'/Applications/InkPerch.app/Contents/Resources/inkperch-hook' hook",
+        "timeout": 5
+      }
+    ]
+  }
+}

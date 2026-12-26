@@ -41,8 +41,8 @@
   <img src="docs/images/workflow.jpg" width="720" alt="InkPerch 工作流：Mac 通过 BLE 同步到 X4 Classic">
 </p>
 
-- **Magpie 负责发现会话与额度**：调用本机 `magpie sessions --limit 100 --json` 筛选近 24 小时内的 Claude Code 会话，并定期读取 `magpie quota --json` 同步当前账号剩余额度与重置时间。
-- **Claude Code Hooks 补充实时状态**：区分 `运行中`、`待授权`、`待回复`、`本轮结束` 和 `失败`。
+- **Magpie 负责发现会话与额度**：调用本机 `magpie sessions --limit 100 --json` 筛选近 24 小时内的 Claude Code 与 Antigravity 会话，并定期读取 `magpie quota --json` 同步当前账号剩余额度与重置时间。
+- **Hooks 补充实时状态**：支持 Claude Code（`••• → 一键启用`）以及 Antigravity（可通过仓库里的 `plugin/` 统一导入 Magpie 管理），区分 `运行中`、`待授权`、`待回复`、`本轮结束` 和 `失败`，关闭窗口自动隐藏。
 - **BLE 只传最小摘要**：每次同步只发送短编号、项目简称/别名、Git 分支、状态、时间、任务短摘要和 Magpie 额度，不传代码、对话正文或完整路径（详见 [BLE 协议](PROTOCOL.md)）。
 
 <p align="center">
@@ -69,7 +69,7 @@ open "dist/darwin-$(go env GOARCH)/InkPerch.app"
 
 1. **打开 Magpie 会话读取**：确保在 Magpie 的 Sessions 页面能看到本机 Claude Code 记录，或在根目录跑一下 `make check-magpie` 看看能读到几条会话。
 2. **开启 Claude Code Hooks**：点开菜单栏图标右上角 `•••` → **Claude Code Hooks** → **一键启用**。应用会把带 `InkPerch:v1` 标记的异步命令合并进 `~/.claude/settings.json`（如果设置了 `CLAUDE_CONFIG_DIR` 则写入对应目录）。
-3. **验证状态流转**：在 Claude Code 里用 `/hooks` 确认配置生效，再随便跑一轮任务，就能在面板里看到 `运行中 → 本轮结束` 或 `待授权` 置顶提示。
+3. **通过 Magpie 统一管理（含 Antigravity）**：仓库里的 [`plugin/`](plugin/) 目录同时包含 Claude Code（`.claude-plugin/plugin.json` + `hooks/hooks.json`）与 Antigravity（`plugin.json` + `hooks.json`）插件声明，可在 Magpie 的 **Library › Claude plugins** 中直接导入该目录统一开关（记得不要和面板内置的一键启用同时打开）。
 
 如果同一个项目同时开了多个会话，面板会用不同的 `#短编号` 区分；嫌目录名太长或者不想在屏幕上暴露真实项目名，可以在 `•••` → **项目别名** 里改个简称。
 
@@ -154,6 +154,7 @@ mise exec -- make check
     ├── app/              # X4 Classic 正式源码（列表、详情、锁屏、组件、资源）
     ├── preview.*         # Studio 预览构建与模拟桥接
     └── *test.lua         # 设备端与分片协议本地测试
+└── plugin/               # 供 Magpie / Antigravity 导入的统一 Hook 插件包
 ```
 
 </details>

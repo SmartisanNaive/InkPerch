@@ -18,12 +18,12 @@ func main() {
 	}
 	ids := make(map[string]struct{})
 	for _, s := range sessions {
-		if s.IsClaude() {
+		if s.IsSupported() {
 			ids[s.ID] = struct{}{}
 		}
 	}
-	fmt.Printf("Magpie 可用，符合看板条件的 Claude Code 会话：%d\n", len(ids))
+	fmt.Printf("Magpie 可用，符合看板条件的会话：%d\n", len(ids))
 	if len(ids) == 0 {
-		fmt.Println("请检查 Magpie 的 Claude 会话读取权限，并确认最近 24 小时内有本地会话。")
+		fmt.Println("请检查 Magpie 的会话读取权限，并确认最近 24 小时内有本地会话。")
 	}
 }

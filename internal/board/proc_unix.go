@@ -45,7 +45,7 @@ func LiveProcs() map[int]ProcInfo {
 		procs[pid] = ProcInfo{
 			PPID:    ppid,
 			Start:   start,
-			IsAgent: strings.Contains(base, "claude"),
+			IsAgent: strings.Contains(base, "claude") || base == "agy" || strings.Contains(base, "antigravity"),
 		}
 	}
 	return procs

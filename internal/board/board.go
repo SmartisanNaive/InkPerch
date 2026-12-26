@@ -73,7 +73,9 @@ type Session struct {
 	Last                  time.Time
 }
 
-func (s Session) IsClaude() bool { return s.Agent == "claude" && s.ID != "" }
+func (s Session) IsSupported() bool {
+	return s.ID != "" && (s.Agent == "claude" || s.Agent == "agy" || s.Agent == "antigravity")
+}
 
 func magpieBinary() string {
 	if path := os.Getenv("INKPERCH_MAGPIE"); path != "" {
@@ -345,7 +347,7 @@ func BuildWithProcs(sessions []Session, dir string, aliases map[string]string, p
 	now := time.Now()
 	cutoff := now.Add(-24 * time.Hour)
 	for _, s := range ordered {
-		if !s.IsClaude() || seen[s.ID] {
+		if !s.IsSupported() || seen[s.ID] {
 			continue
 		}
 		seen[s.ID] = true
@@ -396,6 +398,14 @@ func BuildWithProcs(sessions []Session, dir string, aliases map[string]string, p
 		name := git.Repo
 		if name == "" {
 			name = Label(filepath.Base(s.Cwd))
+		}
+		if name == "" {
+			switch s.Agent {
+			case "antigravity":
+				name = "Antigravity"
+			case "agy":
+				name = "Antigravity CLI"
+			}
 		}
 		if a := Label(aliases[project]); a != "" {
 			name = a
@@ -450,6 +460,10 @@ type Event struct {
 	Ended                      bool
 	At                         time.Time
 }
+type agyToolCall struct {
+	Name string `json:"name"`
+}
+
 type input struct {
 	ID     string `json:"session_id"`
 	Name   string `json:"hook_event_name"`
@@ -458,50 +472,103 @@ type input struct {
 	Notice string `json:"notification_type"`
 	Prompt string `json:"prompt"`
 	Error  string `json:"error"`
+
+	ConversationID    string       `json:"conversationId"`
+	HookEventName     string       `json:"hookEventName"`
+	LastUserInput     string       `json:"lastUserInput"`
+	ToolCall          *agyToolCall `json:"toolCall"`
+	TerminationReason string       `json:"terminationReason"`
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func Collect(dir string, in io.Reader, at time.Time) error {
+	_, err := CollectHook(dir, in, at)
+	return err
+}
+
+func CollectHook(dir string, in io.Reader, at time.Time) (bool, error) {
 	var h input
 	if err := json.NewDecoder(io.LimitReader(in, 8<<20)).Decode(&h); err != nil {
-		return err
+		return false, err
 	}
-	if h.ID == "" || h.Agent != "" {
-		return nil
+	isAgy := h.HookEventName != "" || h.ConversationID != ""
+	id := firstNonEmpty(h.ID, h.ConversationID)
+	if id == "" || h.Agent != "" {
+		return isAgy, nil
 	}
 	e := Event{At: at, State: "run"}
-	switch h.Name {
-	case "UserPromptSubmit":
-		e.Prompt = cleanSummary(h.Prompt, 32)
-	case "PostToolUse", "PostToolUseFailure", "PermissionDenied", "ElicitationResult":
-	case "PreToolUse", "PermissionRequest":
-		e.Tool = Label(h.Tool)
-		if h.Name == "PermissionRequest" {
-			e.State = "auth"
-		}
-		if h.Tool == "AskUserQuestion" {
-			e.State = "reply"
-		}
-	case "Notification":
-		switch h.Notice {
-		case "permission_prompt":
-			e.State = "auth"
-		case "elicitation_dialog":
-			e.State = "reply"
+	if isAgy {
+		switch h.HookEventName {
+		case "SessionStart":
+			e.State = "done"
+		case "PreInvocation", "PostInvocation":
+		case "PreToolUse":
+			if h.ToolCall != nil {
+				e.Tool = cleanText(h.ToolCall.Name, 20)
+				if h.ToolCall.Name == "ask_question" {
+					e.State = "reply"
+				}
+			}
+		case "PostToolUse":
+			if h.ToolCall != nil {
+				e.Tool = cleanText(h.ToolCall.Name, 20)
+			}
+		case "Stop":
+			if h.TerminationReason == "ERROR" || h.Error != "" {
+				e.State = "fail"
+				e.Error = cleanText(firstNonEmpty(h.Error, h.TerminationReason), 24)
+			} else {
+				e.State = "done"
+			}
 		default:
-			return nil
+			return true, nil
 		}
-	case "Elicitation":
-		e.State = "reply"
-	case "Stop":
-		e.State = "done"
-	case "StopFailure":
-		e.State = "fail"
-		e.Error = cleanText(h.Error, 24)
-	case "SessionEnd":
-		e.State = "unknown"
-		e.Ended = true
-	default:
-		return nil
+		if h.LastUserInput != "" {
+			e.Prompt = cleanSummary(h.LastUserInput, 32)
+		}
+	} else {
+		switch h.Name {
+		case "UserPromptSubmit":
+			e.Prompt = cleanSummary(h.Prompt, 32)
+		case "PostToolUse", "PostToolUseFailure", "PermissionDenied", "ElicitationResult":
+		case "PreToolUse", "PermissionRequest":
+			e.Tool = Label(h.Tool)
+			if h.Name == "PermissionRequest" {
+				e.State = "auth"
+			}
+			if h.Tool == "AskUserQuestion" {
+				e.State = "reply"
+			}
+		case "Notification":
+			switch h.Notice {
+			case "permission_prompt":
+				e.State = "auth"
+			case "elicitation_dialog":
+				e.State = "reply"
+			default:
+				return false, nil
+			}
+		case "Elicitation":
+			e.State = "reply"
+		case "Stop":
+			e.State = "done"
+		case "StopFailure":
+			e.State = "fail"
+			e.Error = cleanText(h.Error, 24)
+		case "SessionEnd":
+			e.State = "unknown"
+			e.Ended = true
+		default:
+			return false, nil
+		}
 	}
 	if !e.Ended {
 		e.PID, e.ProcStart = findClaudeAncestor()
@@ -509,21 +576,21 @@ func Collect(dir string, in io.Reader, at time.Time) error {
 	// Async hooks run in separate processes. Serialize the entire read/compare/replace,
 	// not just the final rename. A single lock file also keeps disk usage bounded.
 	if err := os.MkdirAll(dir, 0700); err != nil {
-		return err
+		return isAgy, err
 	}
 	lock, err := os.OpenFile(filepath.Join(dir, ".events.lock"), os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
-		return err
+		return isAgy, err
 	}
 	defer lock.Close()
 	if err := lockEvents(lock); err != nil {
-		return err
+		return isAgy, err
 	}
-	path := filepath.Join(dir, Key(h.ID))
+	path := filepath.Join(dir, Key(id))
 	var prev Event
 	if data, err := os.ReadFile(path); err == nil && json.Unmarshal(data, &prev) == nil {
 		if !prev.At.Before(at) {
-			return nil
+			return isAgy, nil
 		}
 		if e.Ended && (prev.State == "done" || prev.State == "fail") {
 			e.State = prev.State
@@ -534,14 +601,14 @@ func Collect(dir string, in io.Reader, at time.Time) error {
 		if e.PID == 0 {
 			e.PID, e.ProcStart = prev.PID, prev.ProcStart
 		}
-		if h.Name == "Notification" {
+		if !isAgy && h.Name == "Notification" {
 			if prev.State == "reply" && e.State == "auth" {
-				return nil
+				return false, nil
 			}
 			e.Tool = prev.Tool
 		}
 	}
-	return Save(path, e)
+	return isAgy, Save(path, e)
 }
 func Save(path string, v any) error {
 	dir := filepath.Dir(path)

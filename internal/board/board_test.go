@@ -218,6 +218,59 @@ func TestSessionEndAndDeadProcessFiltered(t *testing.T) {
 	}
 }
 
+func TestAntigravityHooksAndSessions(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	id := "ec33ebf9-0cba-4100-8142-c61503f6c587"
+	events := []struct {
+		payload string
+		want    string
+	}{
+		{`{"conversationId":"` + id + `","hookEventName":"SessionStart"}`, "done"},
+		{`{"conversationId":"` + id + `","hookEventName":"PreInvocation","lastUserInput":"整理 README 配图"}`, "run"},
+		{`{"conversationId":"` + id + `","hookEventName":"PreToolUse","toolCall":{"name":"ask_question"},"lastUserInput":"整理 README 配图"}`, "reply"},
+		{`{"conversationId":"` + id + `","hookEventName":"PostToolUse","toolCall":{"name":"ask_question"}}`, "run"},
+		{`{"conversationId":"` + id + `","hookEventName":"Stop","terminationReason":"ERROR","error":"rate_limit"}`, "fail"},
+		{`{"conversationId":"` + id + `","hookEventName":"Stop","terminationReason":"NO_TOOL_CALL"}`, "done"},
+	}
+	for i, ev := range events {
+		isAgy, err := CollectHook(dir, strings.NewReader(ev.payload), now.Add(time.Duration(i)*time.Millisecond))
+		if err != nil || !isAgy {
+			t.Fatalf("step %d: isAgy=%v err=%v", i, isAgy, err)
+		}
+		b, err := os.ReadFile(filepath.Join(dir, Key(id)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got Event
+		_ = json.Unmarshal(b, &got)
+		if got.State != ev.want {
+			t.Fatalf("step %d: state=%s want=%s", i, got.State, ev.want)
+		}
+	}
+
+	sessions := []Session{
+		{Agent: "agy", ID: id, Cwd: ".", Last: now},
+		{Agent: "antigravity", ID: "ide-1", Cwd: "", Title: "IDE 任务", Last: now},
+	}
+	snap, _ := Build(sessions, dir, nil)
+	if len(snap.Rows) != 2 {
+		t.Fatalf("got %d rows want 2: %#v", len(snap.Rows), snap.Rows)
+	}
+	if snap.Rows[0].Summary != "整理 README 配图" && snap.Rows[1].Summary != "整理 README 配图" {
+		t.Fatalf("missing prompt summary in %#v", snap.Rows)
+	}
+	foundIDE := false
+	for _, r := range snap.Rows {
+		if r.Project == "Antigravity" && r.Summary == "IDE 任务" {
+			foundIDE = true
+		}
+	}
+	if !foundIDE {
+		t.Fatalf("missing Antigravity IDE fallback in %#v", snap.Rows)
+	}
+}
+
 func TestHooksPreserveUserSettings(t *testing.T) {
 	home := t.TempDir()
 	path := filepath.Join(home, "settings.json")

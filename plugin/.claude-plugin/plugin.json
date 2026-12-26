@@ -1,0 +1,6 @@
+{
+  "name": "inkperch",
+  "description": "Sync Claude Code session states to InkPerch menu bar and X4 Classic e-ink board",
+  "version": "0.1.0",
+  "repository": "https://github.com/SmartisanNaive/InkPerch"
+}
