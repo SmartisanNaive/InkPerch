@@ -1,0 +1,31 @@
+# macOS & 编辑器
+.DS_Store
+*.swp
+*.swo
+*~
+
+# Go / MyGo 构建产物
+.mygo/
+/build/
+/dist/
+/resources/inkperch-hook*
+*.xtapp
+*.out
+
+# 前端依赖与打包产物（保留 .keep 供 go:embed 使用）
+/web/node_modules/
+/web/dist/*
+!/web/dist/.keep
+
+# Python
+__pycache__/
+*.py[cod]
+
+# 本地环境变量与工具配置
+.env
+.env.*
+!.env.example
+/.claude/
+/.agents/mcp_config.json
+/.agents/skills.json
+/.xtapp-studio-mcp/

@@ -1,0 +1,36 @@
+{
+  "api": "2.42",
+  "app_id": "inkperch.desktop.board",
+  "display_name": "InkPerch",
+  "version": "0.1.0",
+  "description": "在阅星曈 X4 Classic 墨水屏上查看本机 Claude Code 会话状态",
+  "entry": "index.lua",
+  "app_icon_s": "app_icon_s",
+  "app_icon_l": "app_icon_l",
+  "preload_assets": [
+    "app_icon_s",
+    "brand_bird",
+    "illust_wait",
+    "illust_empty",
+    "illust_error"
+  ],
+  "lockscreen": {
+    "entry": "lockscreen.lua",
+    "interval_sec": 60
+  },
+  "widgets": [
+    {
+      "id": "board",
+      "name": "会话看板",
+      "names": { "en": "InkPerch" },
+      "layouts": {
+        "1x1": "widgets/board_1x1.json",
+        "2x1": "widgets/board_2x1.json",
+        "2x2": "widgets/board_2x2.json"
+      }
+    }
+  ],
+  "display": {"orientation": "portrait"},
+  "permissions": ["ble"],
+  "requires": ["ble", "up", "down", "ok", "right"]
+}

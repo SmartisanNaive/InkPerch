@@ -1,0 +1,272 @@
+:root {
+  color-scheme: light dark;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  font-size: 13px;
+  background: #f5f5f3;
+  color: #20211f;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+main {
+  padding: 18px 20px;
+}
+header,
+.brand,
+.device-title,
+.device-actions,
+.summary,
+.setting,
+.alias,
+.row-main,
+.row-meta {
+  display: flex;
+  align-items: center;
+}
+header {
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.brand {
+  gap: 8px;
+}
+.mark {
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: -0.5px;
+  background: #272925;
+  color: #fff;
+  padding: 5px 4px;
+  border-radius: 4px;
+}
+h1 {
+  font-size: 16px;
+  margin: 0;
+}
+.caption {
+  color: #85867f;
+  font-size: 11px;
+}
+h2 {
+  font-size: 14px;
+  margin: 0;
+}
+.quiet {
+  border: 0;
+  background: transparent;
+  color: #74776e;
+  cursor: pointer;
+}
+.device,
+.settings {
+  border: 1px solid #dedfd9;
+  border-radius: 10px;
+  padding: 14px;
+  background: #fff;
+}
+.device-title {
+  gap: 7px;
+}
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #b7b7b1;
+}
+.dot.online {
+  background: #358a60;
+}
+.disconnected,
+.connected {
+  font-size: 11px;
+  margin-left: auto;
+}
+.disconnected {
+  color: #9c5543;
+}
+.connected {
+  color: #358a60;
+}
+.sync {
+  color: #83847e;
+  font-size: 11px;
+  margin: 7px 0 12px;
+}
+.device-actions {
+  gap: 8px;
+}
+button {
+  font: inherit;
+  border: 1px solid #d4d5cf;
+  border-radius: 6px;
+  padding: 5px 11px;
+  background: #fff;
+  color: inherit;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+button:hover:not(:disabled) {
+  background: #eeefea;
+}
+.found {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 8px;
+  text-align: left;
+}
+.found span {
+  color: #777;
+}
+h2 {
+  flex: 1;
+}
+.summary {
+  margin: 22px 0 10px;
+}
+.summary span {
+  font-size: 12px;
+  color: #77796f;
+}
+.refresh {
+  border: 0;
+  background: transparent;
+  font-size: 19px;
+  padding: 0 0 0 10px;
+}
+.row {
+  padding: 12px 2px;
+  border-bottom: 1px solid #e0e1da;
+}
+.row.pending {
+  margin: 0 -8px;
+  padding: 12px 10px;
+  background: #e9e5dc;
+  border-radius: 6px;
+  border-bottom-color: transparent;
+  margin-bottom: 4px;
+}
+.row-main {
+  gap: 8px;
+}
+.project {
+  font-weight: 550;
+}
+code {
+  color: #8b8c84;
+  font-size: 10px;
+}
+.status {
+  margin-left: auto;
+  font-size: 11px;
+  color: #74766f;
+}
+.status.auth,
+.status.reply {
+  color: #9a4e20;
+  font-weight: 600;
+}
+.status.fail {
+  color: #b33d36;
+}
+.status.run {
+  color: #397652;
+}
+.row-meta {
+  justify-content: space-between;
+  color: #8b8c84;
+  font-size: 11px;
+  margin-top: 6px;
+}
+.empty {
+  padding: 25px 0;
+  text-align: center;
+  color: #777;
+}
+.empty strong {
+  color: #42443e;
+}
+.empty p {
+  font-size: 12px;
+  line-height: 1.7;
+}
+footer {
+  font-size: 10px;
+  text-align: center;
+  color: #92948a;
+  padding: 20px 0;
+}
+.settings {
+  margin-top: 10px;
+}
+.setting {
+  gap: 10px;
+  margin: 12px 0;
+}
+.setting > div {
+  flex: 1;
+}
+.setting small {
+  display: block;
+  color: #888;
+  margin-top: 4px;
+}
+.alias {
+  gap: 5px;
+  margin: 8px 0;
+}
+.alias span {
+  width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.alias input {
+  min-width: 0;
+  width: 100%;
+  padding: 5px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+.danger {
+  color: #a3453e;
+  margin-top: 8px;
+}
+.error {
+  color: #ad4038;
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    background: #20221f;
+    color: #e3e4dd;
+  }
+  .device,
+  .settings,
+  button {
+    background: #2b2d28;
+    border-color: #44463e;
+  }
+  .row.pending {
+    background: #454237;
+  }
+  .mark {
+    background: #d9dbcf;
+    color: #20211f;
+  }
+  .quiet:hover {
+    background: transparent;
+  }
+  .alias input {
+    background: #20221f;
+    color: #eee;
+    border-color: #555;
+  }
+}

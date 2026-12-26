@@ -1,0 +1,12 @@
+{
+  "name": "InkPerch",
+  "identifier": "local.inkperch.desktop",
+  "version": "0.1.0",
+  "macos": {
+    "infoPlist": {
+      "LSUIElement": true,
+      "NSBluetoothAlwaysUsageDescription": "通过蓝牙将本机的会话状态同步到你选择的墨水屏。",
+      "NSBluetoothPeripheralUsageDescription": "通过蓝牙连接 InkPerch 墨水屏。"
+    }
+  }
+}

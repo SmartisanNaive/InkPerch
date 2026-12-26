@@ -1,0 +1,10 @@
+{
+  "nodes": [
+    { "type": "image", "x": 20, "y": 18, "w": 24, "h": 24, "field": "bird" },
+    { "type": "text", "x": 50, "y": 16, "w": 142, "h": 28, "style": "label", "value": "InkPerch" },
+    { "type": "number", "x": 20, "y": 54, "w": 172, "h": 64, "style": "number_large", "field": "pending" },
+    { "type": "text", "x": 20, "y": 120, "w": 172, "h": 28, "style": "caption", "field": "pending_label" },
+    { "type": "line", "x": 20, "y": 156, "w": 172, "h": 1, "dash": true },
+    { "type": "text", "x": 20, "y": 166, "w": 172, "h": 28, "style": "caption", "field": "summary" }
+  ]
+}

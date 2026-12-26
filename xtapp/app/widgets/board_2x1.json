@@ -1,0 +1,28 @@
+{
+  "nodes": [
+    { "type": "image", "x": 20, "y": 18, "w": 24, "h": 24, "field": "bird" },
+    { "type": "text", "x": 50, "y": 16, "w": 100, "h": 28, "style": "label", "value": "InkPerch" },
+    { "type": "number", "x": 20, "y": 52, "w": 130, "h": 64, "style": "number_large", "field": "pending" },
+    { "type": "text", "x": 20, "y": 118, "w": 130, "h": 28, "style": "caption", "field": "pending_label" },
+    { "type": "text", "x": 20, "y": 164, "w": 130, "h": 28, "style": "caption", "field": "sync" },
+    { "type": "line", "x": 160, "y": 20, "w": 1, "h": 172, "dash": true },
+    { "type": "box", "x": 174, "y": 24, "w": 16, "h": 16, "radius": 4, "stroke": 2, "when": "r0" },
+    { "type": "box", "x": 174, "y": 24, "w": 16, "h": 16, "radius": 4, "stroke": 0, "when": "r0_pend" },
+    { "type": "text", "x": 198, "y": 18, "w": 148, "h": 28, "style": "label", "field": "r0" },
+    { "type": "text", "x": 348, "y": 18, "w": 72, "h": 28, "style": "caption", "align": "right", "field": "r0_st" },
+    { "type": "text", "x": 198, "y": 46, "w": 222, "h": 26, "style": "caption", "field": "r0_meta" },
+    { "type": "line", "x": 174, "y": 76, "w": 246, "h": 1, "dash": true, "when": "r1" },
+    { "type": "box", "x": 174, "y": 88, "w": 16, "h": 16, "radius": 4, "stroke": 2, "when": "r1" },
+    { "type": "box", "x": 174, "y": 88, "w": 16, "h": 16, "radius": 4, "stroke": 0, "when": "r1_pend" },
+    { "type": "text", "x": 198, "y": 82, "w": 148, "h": 28, "style": "label", "field": "r1" },
+    { "type": "text", "x": 348, "y": 82, "w": 72, "h": 28, "style": "caption", "align": "right", "field": "r1_st" },
+    { "type": "text", "x": 198, "y": 110, "w": 222, "h": 26, "style": "caption", "field": "r1_meta" },
+    { "type": "line", "x": 174, "y": 140, "w": 246, "h": 1, "dash": true, "when": "r2" },
+    { "type": "box", "x": 174, "y": 152, "w": 16, "h": 16, "radius": 4, "stroke": 2, "when": "r2" },
+    { "type": "box", "x": 174, "y": 152, "w": 16, "h": 16, "radius": 4, "stroke": 0, "when": "r2_pend" },
+    { "type": "text", "x": 198, "y": 146, "w": 148, "h": 28, "style": "label", "field": "r2" },
+    { "type": "text", "x": 348, "y": 146, "w": 72, "h": 28, "style": "caption", "align": "right", "field": "r2_st" },
+    { "type": "text", "x": 198, "y": 174, "w": 222, "h": 26, "style": "caption", "field": "r2_meta" },
+    { "type": "text", "x": 174, "y": 88, "w": 246, "h": 32, "style": "label", "align": "center", "field": "empty" }
+  ]
+}
