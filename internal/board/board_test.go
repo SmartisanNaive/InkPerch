@@ -126,6 +126,52 @@ func TestCleanOnlyExpiredEvents(t *testing.T) {
 	}
 }
 
+func TestBuildQuotas(t *testing.T) {
+	loc := time.FixedZone("CST", 8*3600)
+	now := time.Date(2026, 12, 26, 16, 0, 0, 0, loc)
+	raw := []rawQuota{
+		{
+			Provider:     "api",
+			Name:         "坏掉的接口",
+			Error:        "sk-secret-token-should-not-leak-1234567890",
+			LastServedAt: now.Add(-time.Minute),
+		},
+		{
+			Provider:     "jiji-api",
+			Name:         "Jiji API",
+			Balance:      "$12.34",
+			LastServedAt: now.Add(-5 * time.Minute),
+		},
+		{
+			Provider:     "codex",
+			Name:         "ChatGPT",
+			Plan:         "plus",
+			Last:         true,
+			LastServedAt: now.Add(-10 * time.Minute),
+			Windows: []rawQuotaWindow{
+				{Name: "5 hours", Remaining: 0.4, ResetsAt: "2026-12-26T19:50:43+08:00"},
+				{Name: "7 days", Remaining: 83.6, ResetsAt: "2027-01-02T14:50:43+08:00"},
+			},
+		},
+	}
+	got := BuildQuotas(raw, now)
+	if len(got) != 2 {
+		t.Fatalf("got %d quotas want 2: %#v", len(got), got)
+	}
+	if got[0].Name != "ChatGPT" || !got[0].Last || got[0].Plan != "plus" {
+		t.Fatalf("unexpected first quota: %#v", got[0])
+	}
+	if len(got[0].Windows) != 2 || got[0].Windows[0].Label != "5h" || got[0].Windows[0].Remaining != 0 || got[0].Windows[0].Reset != "19:50" {
+		t.Fatalf("unexpected window 0: %#v", got[0].Windows)
+	}
+	if got[0].Windows[1].Label != "7d" || got[0].Windows[1].Remaining != 84 || got[0].Windows[1].Reset != "01-02 14:50" {
+		t.Fatalf("unexpected window 1: %#v", got[0].Windows[1])
+	}
+	if got[1].Name != "Jiji API" || got[1].Balance != "$12.34" {
+		t.Fatalf("unexpected second quota: %#v", got[1])
+	}
+}
+
 func TestHooksPreserveUserSettings(t *testing.T) {
 	home := t.TempDir()
 	path := filepath.Join(home, "settings.json")

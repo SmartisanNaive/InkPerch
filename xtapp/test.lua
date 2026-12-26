@@ -55,6 +55,27 @@ local ctx = {
       if body == 'offline' then
         return { ok = false, at = '10:02', rows = {} }
       end
+      if body == 'quota' then
+        return {
+          ok = true,
+          at = '10:05',
+          quotas = {
+            {
+              n = 'ChatGPT',
+              p = 'plus',
+              c = true,
+              w = {
+                { l = '5h', r = 18, t = '19:50' },
+                { l = '7d', r = 84, t = '01-02 14:50' },
+              },
+            },
+            { n = 'Jiji API', b = '$12.34' },
+          },
+          rows = {
+            { i = 'a', p = '项目', s = 'done', t = '10:00', u = 1 },
+          },
+        }
+      end
       assert(body == '项目')
       return {
         ok = true,
@@ -224,9 +245,21 @@ assert(
 )
 assert(key('ok'))
 assert(key('back', 'up'))
+
+-- Verify Magpie quota bar, quota detail view, lockscreen strip, and widget field
+write(4, 0, 1, 'quota')
+check('额度 · ChatGPT')
+assert(ctx.state.lock_board.quota == 'ChatGPT · 5h 18% (19:50) · 7d 84%')
+assert(widgetPublished and widgetPublished.quota == 'ChatGPT · 5h 18% (19:50) · 7d 84%')
+assert(key('up'))
+assert(key('ok'))
+check('Magpie 额度 · 2 项')
+check('Jiji API')
+assert(key('back', 'up'))
+check('额度 · ChatGPT')
 on_leave(ctx)
 
--- Verify lockscreen.lua rendering with synced lock_board
+-- Verify lockscreen.lua rendering with synced lock_board (including quota strip)
 ctx.clock = {
   now = function()
     return { valid = true, month = 12, day = 26, weekday = 6, hour = 9, minute = 41 }
@@ -236,16 +269,16 @@ dofile('xtapp/app/lockscreen.lua')
 on_load(ctx)
 ops = {}
 on_draw(ctx, screen)
-local hasTime, hasPending = false, false
+local hasTime, hasQuota = false, false
 for _, op in ipairs(ops) do
   if op[1] == '09:41' then
     hasTime = true
   end
-  if op[1] == '待处理 2 项 · 请回到 Mac 确认' then
-    hasPending = true
+  if op[1] == '额度 · ChatGPT · 5h 18% (19:50) · 7d 84%' then
+    hasQuota = true
   end
 end
-assert(hasTime and hasPending)
+assert(hasTime and hasQuota)
 package.loaded['index'] = nil
 require('index')
 

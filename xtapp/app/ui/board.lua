@@ -75,6 +75,18 @@ local function drawEmptyIcon(g, cx, cy, kind)
   end
 end
 
+local function quotaBarText(q)
+  if q.w and #q.w > 0 then
+    local parts = {}
+    for i = 1, math.min(2, #q.w) do
+      local w = q.w[i]
+      parts[#parts + 1] = w.l .. ' ' .. tostring(w.r) .. '%'
+    end
+    return table.concat(parts, ' · ')
+  end
+  return q.b or ''
+end
+
 function M.draw(ctx, g, vm)
   local w, h = ctx.screen.width, ctx.screen.height
   local M_PAD = 16
@@ -86,6 +98,9 @@ function M.draw(ctx, g, vm)
   local noteH = math.max(24, noteFont.line_height or 20)
   local titleH = math.max(32, titleFont.line_height or 28)
   local data, status, selected, detail, awake = vm.data, vm.status, vm.selected, vm.detail, vm.awake
+  local quotas = data.quotas or {}
+  local hasQuotas = #quotas > 0
+  local quotaView = vm.quotaView == true
 
   g:clear(0)
 
@@ -182,7 +197,8 @@ function M.draw(ctx, g, vm)
       overflow = 'ellipsis',
     })
   else
-    local subLabel = detail and '会话详情'
+    local subLabel = quotaView and ('Magpie 额度 · ' .. #quotas .. ' 项')
+      or detail and '会话详情'
       or (#data.rows > 0 and ('会话列表 · ' .. #data.rows .. ' 项') or '会话看板')
     drawText(g, M_PAD, subY, 210, 28, subLabel, {
       font = noteFont,
@@ -195,8 +211,124 @@ function M.draw(ctx, g, vm)
   end
   rule(g, M_PAD, 96, inner, 15)
 
-  local r = data.rows[selected]
-  if detail and r then
+  if quotaView and hasQuotas then
+    local qSize = vm.quotaPageSize or 4
+    local qPage = vm.quotaPage or 1
+    local startIdx = (qPage - 1) * qSize + 1
+    local cardH, gap = 128, 10
+    for i = startIdx, math.min(startIdx + qSize - 1, #quotas) do
+      local q = quotas[i]
+      local y = 108 + (i - startIdx) * (cardH + gap)
+      g:rect(M_PAD, y, inner, cardH, { radius = 10, line_width = q.c and 2 or 1, color = 15 })
+      local titleStr = q.n .. ((q.p and q.p ~= '') and (' · ' .. q.p) or '')
+      drawText(g, M_PAD + 16, y + 10, inner - 130, bodyH, titleStr, {
+        font = bodyFont,
+        color = 15,
+        bold = true,
+        valign = 'middle',
+        wrap = 'none',
+        overflow = 'ellipsis',
+      })
+      if q.c then
+        g:rect(w - M_PAD - 76, y + 12, 62, 26, { radius = 6, fill = true, color = 15 })
+        drawText(g, w - M_PAD - 76, y + 12, 62, 26, '当前', {
+          font = noteFont,
+          color = 0,
+          bold = true,
+          align = 'center',
+          valign = 'middle',
+          wrap = 'none',
+        })
+      elseif q.b and q.b ~= '' then
+        drawText(g, w - M_PAD - 120, y + 12, 104, 26, q.b, {
+          font = bodyFont,
+          color = 15,
+          bold = true,
+          tabular = true,
+          align = 'right',
+          valign = 'middle',
+          wrap = 'none',
+          overflow = 'ellipsis',
+        })
+      end
+      local ws = q.w or {}
+      if #ws > 0 then
+        local colW = (inner - 44) // 2
+        for wi = 1, math.min(2, #ws) do
+          local win = ws[wi]
+          local wx = M_PAD + 16 + (wi - 1) * (colW + 12)
+          local wy = y + 50
+          drawText(g, wx, wy, colW, noteH, win.l .. ' 剩 ' .. tostring(win.r) .. '%', {
+            font = noteFont,
+            color = 15,
+            bold = win.r <= 10,
+            tabular = true,
+            valign = 'middle',
+            wrap = 'none',
+            overflow = 'ellipsis',
+          })
+          local barY = wy + 28
+          g:rect(wx, barY, colW, 8, { radius = 4, line_width = 1, color = 15 })
+          local fillW = math.floor(colW * win.r / 100)
+          if fillW >= 4 then
+            g:rect(wx, barY, fillW, 8, { radius = 4, fill = true, color = 15 })
+          end
+          if win.t and win.t ~= '' then
+            drawText(g, wx, barY + 12, colW, noteH, '重置 ' .. win.t, {
+              font = noteFont,
+              color = 15,
+              tabular = true,
+              valign = 'middle',
+              wrap = 'none',
+              overflow = 'ellipsis',
+            })
+          end
+        end
+      elseif q.b and q.b ~= '' then
+        drawText(g, M_PAD + 16, y + 60, inner - 32, bodyH, '余额 ' .. q.b, {
+          font = bodyFont,
+          color = 15,
+          tabular = true,
+          valign = 'middle',
+          wrap = 'none',
+          overflow = 'ellipsis',
+        })
+      end
+    end
+  end
+
+  local r = selected >= 1 and data.rows[selected] or nil
+  if not quotaView and hasQuotas and not (detail and r) then
+    local q = quotas[1]
+    local qY, qH = 104, 42
+    local qSel = selected == 0
+    g:rect(M_PAD, qY, inner, qH, { radius = 8, line_width = qSel and 3 or 1, color = 15 })
+    if qSel then
+      g:rect(M_PAD + 5, qY + 8, 4, qH - 16, { radius = 2, fill = true, color = 15 })
+    end
+    local qLeft = '额度 · ' .. q.n
+    drawText(g, M_PAD + 16, qY, 178, qH, qLeft, {
+      font = noteFont,
+      color = 15,
+      bold = true,
+      valign = 'middle',
+      wrap = 'none',
+      overflow = 'ellipsis',
+    })
+    drawText(g, M_PAD + 196, qY, inner - 210, qH, quotaBarText(q) .. ' ›', {
+      font = noteFont,
+      color = 15,
+      tabular = true,
+      align = 'right',
+      valign = 'middle',
+      wrap = 'none',
+      overflow = 'ellipsis',
+    })
+  end
+
+  if quotaView and hasQuotas then
+    -- Drawn above
+  elseif detail and r then
     local pending = r.s == 'auth' or r.s == 'reply'
     local heroY, heroH = 112, 118
     if pending then
@@ -319,7 +451,7 @@ function M.draw(ctx, g, vm)
       }
     )
   elseif #data.rows == 0 then
-    local cy = 336
+    local cy = hasQuotas and 356 or 336
     local headline, sub = '', ''
     local iconKind = 'empty'
     if data.ok == false then
@@ -391,9 +523,10 @@ function M.draw(ctx, g, vm)
     local size = vm.pageSize
     local startIdx = (vm.page - 1) * size + 1
     local cardH, gap = 88, 10
+    local listTop = hasQuotas and 156 or 108
     for i = startIdx, math.min(startIdx + size - 1, #data.rows) do
       local item = data.rows[i]
-      local y = 108 + (i - startIdx) * (cardH + gap)
+      local y = listTop + (i - startIdx) * (cardH + gap)
       local pending = item.s == 'auth' or item.s == 'reply'
       local isSel = i == selected
       local ink = pending and 0 or 15
@@ -491,7 +624,9 @@ function M.draw(ctx, g, vm)
     overflow = 'ellipsis',
   })
 
-  local rightFoot = detail and '返回总览'
+  local rightFoot = quotaView
+      and ((vm.quotaPage or 1) .. ' / ' .. math.max(1, math.ceil(#quotas / (vm.quotaPageSize or 4))) .. '  返回')
+    or detail and '返回总览'
     or (vm.page .. ' / ' .. math.max(1, math.ceil(#data.rows / vm.pageSize)))
   drawText(g, w - M_PAD - 120, h - 84, 120, noteH + 4, rightFoot, {
     font = noteFont,

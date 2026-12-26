@@ -17,9 +17,23 @@ func TestLuaInterop(t *testing.T) {
 	if err != nil {
 		t.Skip("install Lua with mise install to run the cross-language test")
 	}
-	snap := board.Snapshot{OK: true, Rows: []board.Row{
-		{ID: "a1b2c3", Project: "阅读器", State: "auth", Time: "14:31", Updated: 123, Tool: "Bash"},
-	}}
+	snap := board.Snapshot{
+		OK: true,
+		Rows: []board.Row{
+			{ID: "a1b2c3", Project: "阅读器", State: "auth", Time: "14:31", Updated: 123, Tool: "Bash"},
+		},
+		Quotas: []board.Quota{
+			{
+				Name: "ChatGPT",
+				Plan: "plus",
+				Last: true,
+				Windows: []board.QuotaWindow{
+					{Label: "5h", Remaining: 18, Reset: "19:50"},
+					{Label: "7d", Remaining: 84, Reset: "01-02 14:50"},
+				},
+			},
+		},
+	}
 	for _, limit := range []int{20, 23, 512} {
 		var writes packets
 		s := sender{writer: &writes, limit: limit}

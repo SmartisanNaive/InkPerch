@@ -14,7 +14,10 @@ return function(start, getNote)
     return service
   end
 
-  local sample = [[{"ok":true,"at":"14:32","rows":[
+  local sample = [[{"ok":true,"at":"14:32","quotas":[
+ {"n":"ChatGPT","p":"plus","c":true,"w":[{"l":"5h","r":18,"t":"19:50"},{"l":"7d","r":84,"t":"01-02 14:50"}]},
+ {"n":"Jiji API","b":"$12.34"}
+],"rows":[
  {"i":"761b09","p":"笔记整理","s":"done","t":"14:20","u":20},
  {"i":"3bc205","p":"阅读器","s":"run","t":"14:30","u":30,"x":"Read"},
  {"i":"3a2e61","p":"阅读器","s":"auth","t":"14:32","u":32,"x":"Bash"},

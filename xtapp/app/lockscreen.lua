@@ -228,13 +228,30 @@ function on_draw(ctx, g)
     )
   end
 
-  -- Top sessions (max 4 on lockscreen)
+  -- Optional Magpie quota strip
+  local quotaStr = (type(board.quota) == 'string' and board.quota ~= '') and board.quota or nil
+  local listY = 272
+  if quotaStr then
+    local qY, qH = sumY + sumH + 10, 34
+    g:rect(M, qY, inner, qH, { radius = 8, line_width = 1, color = 15 })
+    g:text_box(M + 12, qY, inner - 24, qH, '额度 · ' .. quotaStr, {
+      font = nFont,
+      color = 15,
+      tabular = true,
+      align = 'center',
+      valign = 'middle',
+      wrap = 'none',
+      overflow = 'ellipsis',
+    })
+    listY = qY + qH + 12
+  end
+
+  -- Top sessions (max 4 on lockscreen, or 3 when quota strip is shown)
   local items = type(board.items) == 'table' and board.items or {}
   if #items > 0 then
-    local listY = 272
     local cardH = 88
     local gap = 12
-    local limit = math.min(4, #items)
+    local limit = math.min(quotaStr and 3 or 4, #items)
     for idx = 1, limit do
       local item = items[idx]
       local y = listY + (idx - 1) * (cardH + gap)

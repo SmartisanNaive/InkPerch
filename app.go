@@ -15,6 +15,7 @@ import (
 type View struct {
 	OK        bool              `json:"ok"`
 	Rows      []board.Row       `json:"rows"`
+	Quotas    []board.Quota     `json:"quotas"`
 	Pending   int               `json:"pending"`
 	Bluetooth link.Status       `json:"bluetooth"`
 	Devices   []link.DeviceInfo `json:"devices"`
@@ -29,6 +30,8 @@ type App struct {
 	store        *board.Store
 	radio        *link.Radio
 	sessions     []board.Session
+	quotas       []board.Quota
+	lastQuota    time.Time
 	loaded       bool
 	view         View
 	ctx          context.Context
@@ -46,7 +49,7 @@ func NewApp(home, helper string, adapter link.Adapter) (*App, error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	a := &App{home: home, helper: helper, store: store, radio: link.New(adapter), ctx: ctx, cancel: cancel, view: View{Rows: []board.Row{}, Devices: []link.DeviceInfo{}, Projects: map[string]string{}, Message: "正在读取 Magpie…"}}
+	a := &App{home: home, helper: helper, store: store, radio: link.New(adapter), ctx: ctx, cancel: cancel, view: View{Rows: []board.Row{}, Quotas: []board.Quota{}, Devices: []link.DeviceInfo{}, Projects: map[string]string{}, Message: "正在读取 Magpie…"}}
 	config := os.Getenv("CLAUDE_CONFIG_DIR")
 	if config == "" {
 		user, err := os.UserHomeDir()
@@ -68,12 +71,27 @@ func (a *App) View() View {
 	v.Bluetooth = a.radio.Status()
 	return v
 }
+func (a *App) Refresh() {
+	a.mu.Lock()
+	a.lastQuota = time.Time{}
+	a.mu.Unlock()
+	a.Reload()
+}
+
 func (a *App) Reload() {
 	if !a.poll.TryLock() {
 		return
 	}
 	defer a.poll.Unlock()
 	ss, err := board.Magpie(a.ctx)
+	a.mu.Lock()
+	needQuota := a.lastQuota.IsZero() || time.Since(a.lastQuota) >= 30*time.Second
+	a.mu.Unlock()
+	var qs []board.Quota
+	var qErr error
+	if needQuota {
+		qs, qErr = board.MagpieQuotas(a.ctx)
+	}
 	a.mu.Lock()
 	a.loaded = true
 	a.view.OK = err == nil
@@ -82,6 +100,15 @@ func (a *App) Reload() {
 	} else {
 		a.sessions = ss
 		a.view.Message = ""
+	}
+	if needQuota {
+		a.lastQuota = time.Now()
+		if qErr == nil {
+			if qs == nil {
+				qs = []board.Quota{}
+			}
+			a.quotas = qs
+		}
 	}
 	a.mu.Unlock()
 	a.refresh()
@@ -95,12 +122,16 @@ func (a *App) refresh() {
 	}
 	snap, projects := board.Build(a.sessions, filepath.Join(a.home, "events"), a.store.Aliases())
 	snap.OK = a.view.OK
+	if len(a.quotas) > 0 {
+		snap.Quotas = append([]board.Quota(nil), a.quotas...)
+	}
 	names := map[string]string{}
 	for _, row := range snap.Rows {
 		names[projects[row.ID]] = row.Project
 	}
 	a.view.Projects = names
 	a.view.Rows = snap.Rows
+	a.view.Quotas = append([]board.Quota{}, a.quotas...)
 	n := snap.Count()
 	changed := a.view.Pending != n
 	a.view.Pending = n

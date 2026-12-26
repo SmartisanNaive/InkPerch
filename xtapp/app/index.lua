@@ -29,14 +29,47 @@ local function font_px(ctx, px)
   return px >= 28 and ctx.fonts.large or ctx.fonts.medium
 end
 
-local data = { rows = {}, pending = 0, at = '' }
-local status, selected, detail, awake = '等待连接', 1, false, false
+local data = { rows = {}, quotas = {}, pending = 0, at = '' }
+local status, selected, detail, quotaView, quotaPage, awake = '等待连接', 1, false, false, 1, false
 
+local function hasQuotas()
+  return data.quotas and #data.quotas > 0
+end
 local function pageSize(ctx)
-  return math.max(1, (ctx.screen.height - 208) // 98)
+  local base = hasQuotas() and 258 or 208
+  return math.max(1, (ctx.screen.height - base) // 98)
 end
 local function page(ctx)
+  if selected < 1 then
+    return 1
+  end
   return (selected - 1) // pageSize(ctx) + 1
+end
+local function quotaPageSize(ctx)
+  return math.max(1, (ctx.screen.height - 216) // 138)
+end
+
+local function quotaSummary()
+  if not hasQuotas() then
+    return nil
+  end
+  local q = data.quotas[1]
+  if q.w and #q.w > 0 then
+    local parts = {}
+    for i = 1, math.min(2, #q.w) do
+      local w = q.w[i]
+      local s = w.l .. ' ' .. tostring(w.r) .. '%'
+      if i == 1 and w.t and w.t ~= '' then
+        s = s .. ' (' .. w.t .. ')'
+      end
+      parts[#parts + 1] = s
+    end
+    return q.n .. ' · ' .. table.concat(parts, ' · ')
+  end
+  if q.b and q.b ~= '' then
+    return q.n .. ' · ' .. q.b
+  end
+  return q.n
 end
 
 local function syncLockBoard(ctx)
@@ -51,6 +84,7 @@ local function syncLockBoard(ctx)
     at = data.at,
     pending = tonumber(data.pending) or 0,
     total = #data.rows,
+    quota = quotaSummary(),
     items = items,
   }
   if ctx.save_state then
@@ -114,6 +148,10 @@ local function publishWidget(ctx)
     snap.empty = data.ok == false and '数据源不可用'
       or (data.ok == true and '暂无活跃会话' or status)
   end
+  local qs = quotaSummary()
+  if qs then
+    snap.quota = qs
+  end
   local ok, err = ctx.widget:publish('board', snap)
   if not ok and ctx.log and ctx.log.warn then
     ctx.log:warn('widget publish failed: ' .. tostring(err))
@@ -129,14 +167,25 @@ local function refresh(ctx)
     tostring(data.ok),
     tostring(awake),
     tostring(detail),
+    tostring(quotaView),
+    quotaPage,
     selected,
     #data.rows,
+    #(data.quotas or {}),
   }
   local first = detail and selected or (page(ctx) - 1) * pageSize(ctx) + 1
   local last = detail and selected or first + pageSize(ctx) - 1
-  for i = first, math.min(last, #data.rows) do
+  for i = math.max(1, first), math.min(last, #data.rows) do
     local r = data.rows[i]
     parts[#parts + 1] = table.concat({ r.i, r.p, r.t, r.s, r.x or '' }, '\1')
+  end
+  for _, q in ipairs(data.quotas or {}) do
+    local ws = {}
+    for _, w in ipairs(q.w or {}) do
+      ws[#ws + 1] = table.concat({ w.l, w.r, w.t or '' }, ':')
+    end
+    parts[#parts + 1] =
+      table.concat({ q.n, q.p or '', q.b or '', tostring(q.c), table.concat(ws, ',') }, '\1')
   end
   local key = table.concat(parts, '\2')
   if lastFrame ~= key then
@@ -160,8 +209,9 @@ local function onWrite(ctx, _, uuid, packet)
   if not ok or not nextData then
     return
   end
-  local current = data.rows[selected]
-  selected = 1
+  local current = selected >= 1 and data.rows[selected] or nil
+  local wasZero = selected == 0
+  selected = #nextData.rows > 0 and 1 or 0
   if current and detail then
     detail = false
     for i, r in ipairs(nextData.rows) do
@@ -171,6 +221,8 @@ local function onWrite(ctx, _, uuid, packet)
         break
       end
     end
+  elseif wasZero and nextData.quotas and #nextData.quotas > 0 and nextData.pending == 0 then
+    selected = 0
   elseif current and nextData.pending <= data.pending then
     for i, r in ipairs(nextData.rows) do
       if r.i == current.i then
@@ -178,6 +230,9 @@ local function onWrite(ctx, _, uuid, packet)
         break
       end
     end
+  end
+  if quotaView and (not nextData.quotas or #nextData.quotas == 0) then
+    quotaView = false
   end
   data, status = nextData, '已连接'
   syncLockBoard(ctx)
@@ -205,8 +260,9 @@ local function start(ctx, ble)
   if ctx.budget then
     ctx.budget:extend()
   end
-  data = { rows = {}, pending = 0, at = '' }
-  status, selected, detail, lastFrame, firstDraw = '等待连接', 1, false, nil, true
+  data = { rows = {}, quotas = {}, pending = 0, at = '' }
+  status, selected, detail, quotaView, quotaPage, awake = '等待连接', 1, false, false, 1, false
+  lastFrame, firstDraw = nil, true
   ctx:set_tick(0)
   note, title = font_px(ctx, 20), font_px(ctx, 28)
   statusWidth = 0
@@ -268,11 +324,12 @@ function on_input(ctx, ev)
     return false
   end
   if ev.key == 'back' then
-    if not detail then
+    if not detail and not quotaView then
       return false
     end
     if ev.phase == 'up' then
       detail = false
+      quotaView = false
       refresh(ctx)
     end
     return true
@@ -295,12 +352,37 @@ function on_input(ctx, ev)
     else
       ctx.lockscreen:set_default()
     end
-  elseif ev.key == 'ok' and #data.rows > 0 then
-    detail = not detail
-  elseif ev.key == 'up' and #data.rows > 0 then
-    selected = math.max(1, selected - 1)
-  elseif ev.key == 'down' and #data.rows > 0 then
-    selected = math.max(1, math.min(#data.rows, selected + 1))
+  elseif ev.key == 'ok' then
+    if quotaView then
+      quotaView = false
+    elseif selected == 0 and hasQuotas() then
+      quotaView = true
+      quotaPage = 1
+    elseif #data.rows > 0 and selected >= 1 then
+      detail = not detail
+    else
+      return false
+    end
+  elseif ev.key == 'up' then
+    if quotaView then
+      quotaPage = math.max(1, quotaPage - 1)
+    elseif detail and #data.rows > 0 then
+      selected = math.max(1, selected - 1)
+    elseif hasQuotas() or #data.rows > 0 then
+      local minSel = hasQuotas() and 0 or 1
+      selected = math.max(minSel, selected - 1)
+    else
+      return false
+    end
+  elseif ev.key == 'down' then
+    if quotaView then
+      local maxP = math.max(1, math.ceil(#(data.quotas or {}) / quotaPageSize(ctx)))
+      quotaPage = math.min(maxP, quotaPage + 1)
+    elseif #data.rows > 0 then
+      selected = math.max(1, math.min(#data.rows, selected + 1))
+    else
+      return false
+    end
   else
     return false
   end
@@ -318,6 +400,9 @@ function on_draw(ctx, g)
     status = status,
     selected = selected,
     detail = detail,
+    quotaView = quotaView,
+    quotaPage = quotaPage,
+    quotaPageSize = quotaPageSize(ctx),
     awake = awake,
     note = note,
     title = title,

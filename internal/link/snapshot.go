@@ -23,10 +23,14 @@ type latestSnapshot struct {
 // u is only a sort key. The rows are already sorted; a change within the same
 // display minute needs no write unless it changed the order or a visible field.
 func same(a, b board.Snapshot) bool {
-	return a.OK == b.OK && slices.EqualFunc(a.Rows, b.Rows, func(x, y board.Row) bool {
-		x.Updated, y.Updated = 0, 0
-		return x == y
-	})
+	return a.OK == b.OK &&
+		slices.EqualFunc(a.Rows, b.Rows, func(x, y board.Row) bool {
+			x.Updated, y.Updated = 0, 0
+			return x == y
+		}) &&
+		slices.EqualFunc(a.Quotas, b.Quotas, func(x, y board.Quota) bool {
+			return x.Name == y.Name && x.Plan == y.Plan && x.Balance == y.Balance && x.Last == y.Last && slices.Equal(x.Windows, y.Windows)
+		})
 }
 
 const maxPayload = 16 * 1024
@@ -49,6 +53,14 @@ func encodeSnapshot(v board.Snapshot) ([]byte, error) {
 		row := &v.Rows[i]
 		row.Tool = shorten(row.Tool, 24)
 		row.Project = shorten(row.Project, 48)
+	}
+	data, err = json.Marshal(v)
+	if err != nil || len(data) <= maxPayload {
+		return data, err
+	}
+	v.Quotas = slices.Clone(v.Quotas)
+	for i := range v.Quotas {
+		v.Quotas[i].Name = shorten(v.Quotas[i].Name, 24)
 	}
 	return json.Marshal(v)
 }

@@ -9,6 +9,59 @@ local function clock(v)
   return type(v) == 'string' and (v == '' or (v:match('^[0-2]%d:[0-5]%d$') and v < '24:00'))
 end
 
+local function validateQuotas(quotas)
+  if quotas == nil then
+    return {}
+  end
+  if type(quotas) ~= 'table' then
+    return nil
+  end
+  local count = 0
+  for i, q in pairs(quotas) do
+    if
+      type(i) ~= 'number'
+      or type(q) ~= 'table'
+      or not text(q.n)
+      or q.n == ''
+      or (q.p ~= nil and not text(q.p))
+      or (q.b ~= nil and not text(q.b))
+      or (q.c ~= nil and type(q.c) ~= 'boolean')
+    then
+      return nil
+    end
+    if q.w ~= nil then
+      if type(q.w) ~= 'table' then
+        return nil
+      end
+      local wCount = 0
+      for wi, w in pairs(q.w) do
+        if
+          type(wi) ~= 'number'
+          or type(w) ~= 'table'
+          or not text(w.l)
+          or w.l == ''
+          or type(w.r) ~= 'number'
+          or w.r % 1 ~= 0
+          or w.r < 0
+          or w.r > 100
+          or (w.t ~= nil and not text(w.t))
+        then
+          return nil
+        end
+        wCount = wCount + 1
+      end
+      if wCount > 4 or wCount ~= #q.w then
+        return nil
+      end
+    end
+    count = count + 1
+  end
+  if count > 8 or count ~= #quotas then
+    return nil
+  end
+  return quotas
+end
+
 local function validate(msg)
   if
     type(msg) ~= 'table'
@@ -19,6 +72,11 @@ local function validate(msg)
   then
     return
   end
+  local quotas = validateQuotas(msg.quotas)
+  if not quotas then
+    return
+  end
+  msg.quotas = quotas
   local ids, count = {}, 0
   for i, r in pairs(msg.rows) do
     if

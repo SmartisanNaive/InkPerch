@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,7 +17,7 @@ import (
 	"time"
 )
 
-// Only Row and Snapshot cross the radio boundary.
+// Only Row, Quota, and Snapshot cross the radio boundary.
 type Row struct {
 	ID      string `json:"i"`
 	Project string `json:"p"`
@@ -25,10 +26,23 @@ type Row struct {
 	Updated int64  `json:"u"`
 	Tool    string `json:"x,omitempty"`
 }
+type QuotaWindow struct {
+	Label     string `json:"l"`
+	Remaining int    `json:"r"`
+	Reset     string `json:"t,omitempty"`
+}
+type Quota struct {
+	Name    string        `json:"n"`
+	Plan    string        `json:"p,omitempty"`
+	Balance string        `json:"b,omitempty"`
+	Last    bool          `json:"c,omitempty"`
+	Windows []QuotaWindow `json:"w,omitempty"`
+}
 type Snapshot struct {
-	OK   bool   `json:"ok"`
-	At   string `json:"at"`
-	Rows []Row  `json:"rows"`
+	OK     bool    `json:"ok"`
+	At     string  `json:"at"`
+	Rows   []Row   `json:"rows"`
+	Quotas []Quota `json:"quotas,omitempty"`
 }
 
 func (r Row) Pending() bool { return r.State == "auth" || r.State == "reply" }
@@ -60,17 +74,20 @@ type Session struct {
 
 func (s Session) IsClaude() bool { return s.Agent == "claude" && s.ID != "" }
 
-func Magpie(ctx context.Context) ([]Session, error) {
-	path := os.Getenv("INKPERCH_MAGPIE")
-	if path == "" {
-		path = "magpie"
-		if _, err := os.Stat("/Applications/Magpie.app/Contents/MacOS/magpie"); err == nil {
-			path = "/Applications/Magpie.app/Contents/MacOS/magpie"
-		}
+func magpieBinary() string {
+	if path := os.Getenv("INKPERCH_MAGPIE"); path != "" {
+		return path
 	}
+	if _, err := os.Stat("/Applications/Magpie.app/Contents/MacOS/magpie"); err == nil {
+		return "/Applications/Magpie.app/Contents/MacOS/magpie"
+	}
+	return "magpie"
+}
+
+func Magpie(ctx context.Context) ([]Session, error) {
 	ctx, cancel := context.WithTimeout(ctx, 7*time.Second)
 	defer cancel()
-	data, err := exec.CommandContext(ctx, path, "sessions", "--limit", "100", "--json").Output()
+	data, err := exec.CommandContext(ctx, magpieBinary(), "sessions", "--limit", "100", "--json").Output()
 	if err != nil {
 		return nil, err
 	}
@@ -89,6 +106,162 @@ func Magpie(ctx context.Context) ([]Session, error) {
 		}
 	}
 	return recent, nil
+}
+
+type rawQuotaWindow struct {
+	Name      string  `json:"name"`
+	Remaining float64 `json:"remaining"`
+	ResetsAt  string  `json:"resetsAt"`
+}
+
+type rawQuota struct {
+	Provider     string           `json:"provider"`
+	Name         string           `json:"name"`
+	Plan         string           `json:"plan"`
+	Balance      string           `json:"balance"`
+	Error        string           `json:"error"`
+	Last         bool             `json:"last"`
+	LastServedAt time.Time        `json:"lastServedAt"`
+	Windows      []rawQuotaWindow `json:"windows"`
+}
+
+func cleanText(s string, maxRunes int) string {
+	s = strings.TrimSpace(s)
+	if s == "" || secret.MatchString(s) {
+		return ""
+	}
+	var b strings.Builder
+	count := 0
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f {
+			continue
+		}
+		b.WriteRune(r)
+		count++
+		if count >= maxRunes {
+			break
+		}
+	}
+	return strings.TrimSpace(b.String())
+}
+
+var windowLabels = map[string]string{
+	"5 hours":  "5h",
+	"5 hour":   "5h",
+	"7 days":   "7d",
+	"7 day":    "7d",
+	"1 day":    "1d",
+	"24 hours": "1d",
+	"30 days":  "30d",
+	"monthly":  "月",
+}
+
+func formatWindowLabel(name string) string {
+	key := strings.ToLower(strings.TrimSpace(name))
+	if short, ok := windowLabels[key]; ok {
+		return short
+	}
+	return cleanText(name, 8)
+}
+
+func formatResetTime(raw string, now time.Time) string {
+	if raw == "" {
+		return ""
+	}
+	t, err := time.Parse(time.RFC3339Nano, raw)
+	if err != nil {
+		t, err = time.Parse(time.RFC3339, raw)
+		if err != nil {
+			return ""
+		}
+	}
+	local := t.In(now.Location())
+	y1, m1, d1 := now.Date()
+	y2, m2, d2 := local.Date()
+	if y1 == y2 && m1 == m2 && d1 == d2 {
+		return local.Format("15:04")
+	}
+	return local.Format("01-02 15:04")
+}
+
+// BuildQuotas normalizes Magpie quota entries into a compact, privacy-safe list.
+func BuildQuotas(raw []rawQuota, now time.Time) []Quota {
+	type ranked struct {
+		q      Quota
+		served time.Time
+		idx    int
+	}
+	var items []ranked
+	for i, item := range raw {
+		name := cleanText(item.Name, 20)
+		if name == "" {
+			name = cleanText(item.Provider, 20)
+		}
+		if name == "" {
+			continue
+		}
+		q := Quota{
+			Name:    name,
+			Plan:    cleanText(item.Plan, 12),
+			Balance: cleanText(item.Balance, 16),
+			Last:    item.Last,
+		}
+		for _, w := range item.Windows {
+			lbl := formatWindowLabel(w.Name)
+			if lbl == "" {
+				continue
+			}
+			rem := int(math.Round(w.Remaining))
+			if rem < 0 {
+				rem = 0
+			} else if rem > 100 {
+				rem = 100
+			}
+			q.Windows = append(q.Windows, QuotaWindow{
+				Label:     lbl,
+				Remaining: rem,
+				Reset:     formatResetTime(w.ResetsAt, now),
+			})
+			if len(q.Windows) >= 4 {
+				break
+			}
+		}
+		if len(q.Windows) == 0 && q.Balance == "" {
+			continue
+		}
+		items = append(items, ranked{q: q, served: item.LastServedAt, idx: i})
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].q.Last != items[j].q.Last {
+			return items[i].q.Last
+		}
+		if !items[i].served.Equal(items[j].served) {
+			return items[i].served.After(items[j].served)
+		}
+		return items[i].idx < items[j].idx
+	})
+	if len(items) > 8 {
+		items = items[:8]
+	}
+	out := make([]Quota, len(items))
+	for i, item := range items {
+		out[i] = item.q
+	}
+	return out
+}
+
+func MagpieQuotas(ctx context.Context) ([]Quota, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	data, err := exec.CommandContext(ctx, magpieBinary(), "quota", "--json").Output()
+	if err != nil {
+		return nil, err
+	}
+	var raw []rawQuota
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, err
+	}
+	return BuildQuotas(raw, time.Now()), nil
 }
 func Key(id string) string { sum := sha256.Sum256([]byte(id)); return hex.EncodeToString(sum[:]) }
 
