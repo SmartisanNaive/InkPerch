@@ -37,6 +37,7 @@ func (r *Adapter) enable() error {
 	if r.enabled {
 		return nil
 	}
+	_ = r.adapter.Reset()
 	if err := r.adapter.Enable(); err != nil {
 		return fmt.Errorf("蓝牙不可用，请检查系统权限：%w", err)
 	}
@@ -72,6 +73,7 @@ func (r *Adapter) Scan(ctx context.Context) ([]link.DeviceInfo, error) {
 	found := map[string]bluetooth.Address{}
 	names := map[string]string{}
 	seen := map[string]string{}
+	callbacks := 0
 	finished := make(chan error, 1)
 	// Scan blocks until StopScan. Callbacks can originate on a native thread.
 	go func() {
@@ -79,10 +81,12 @@ func (r *Adapter) Scan(ctx context.Context) ([]link.DeviceInfo, error) {
 			id := res.Address.String()
 			name := strings.TrimSpace(res.LocalName())
 			uuids := res.ServiceUUIDs()
+			mfg := len(res.ManufacturerData())
 			matched := matchesInkPerch(res)
 			mu.Lock()
-			if name != "" || len(uuids) > 0 || matched {
-				seen[id] = fmt.Sprintf("id=%s rssi=%d name=%q uuids=%v match=%t", id, res.RSSI, name, uuids, matched)
+			callbacks++
+			if len(seen) < 50 || matched {
+				seen[id] = fmt.Sprintf("id=%s rssi=%d name=%q uuids=%v mfg=%d match=%t", id, res.RSSI, name, uuids, mfg, matched)
 			}
 			if matched {
 				found[id] = res.Address
@@ -104,12 +108,16 @@ func (r *Adapter) Scan(ctx context.Context) ([]link.DeviceInfo, error) {
 		return nil, ctx.Err()
 	}
 	mu.Lock()
-	lines := make([]string, 0, len(seen))
+	lines := make([]string, 0, len(seen)+1)
+	lines = append(lines, fmt.Sprintf("callbacks=%d unique=%d err=%v", callbacks, len(seen), err))
 	for _, line := range seen {
 		lines = append(lines, line)
 	}
-	sort.Strings(lines)
+	sort.Strings(lines[1:])
 	writeScanLog(lines)
+	if callbacks == 0 {
+		r.enabled = false
+	}
 	if err != nil {
 		mu.Unlock()
 		return nil, err
