@@ -1,12 +1,28 @@
-# InkPerch
+<p align="center">
+  <img src="xtapp/store/icon.png" width="88" alt="InkPerch 图标">
+</p>
 
-把多个 Claude Code 会话的状态挂在 Mac 菜单栏，顺便把「待授权」和「待回复」的任务置顶送到桌面的阅星曈 X4 Classic 墨水屏上。
+<h1 align="center">InkPerch</h1>
 
-写代码的时候经常同时开几个终端窗口跑 Claude Code，切去干别的事就容易忘了哪个窗口卡在权限确认或提问上。InkPerch 让手边那块墨水屏充当一块安静的副屏——只管看状态，真要授权、回复还是回到 Mac 上敲键盘。整套同步走低功耗蓝牙（BLE），不依赖 Wi-Fi、云端服务或后台常驻守护进程。
+<p align="center">
+  把多个 Claude Code 会话状态挂在 Mac 菜单栏，顺便把「待授权」和「待回复」的任务置顶送到桌面的阅星曈 X4 Classic 墨水屏上。
+</p>
+
+<p align="center">
+  <a href="#快速开始mac-端">快速开始</a> ·
+  <a href="#x4-classic-墨水屏端">X4 Classic 端</a> ·
+  <a href="docs/magpie.md">Magpie 接入说明</a> ·
+  <a href="PROTOCOL.md">BLE 协议</a> ·
+  <a href="CONTRIBUTING.md">贡献指南</a>
+</p>
 
 <p align="center">
   <img src="docs/images/desk-setup.jpg" width="760" alt="放在桌面上的 MacBook 与阅星曈 X4 Classic 墨水屏看板">
 </p>
+
+写代码的时候经常同时开几个终端窗口跑 Claude Code，切去干别的事就容易忘了哪个窗口卡在权限确认或提问上。InkPerch 让手边那块墨水屏充当一块安静的副屏——只管看状态，真要授权、回复还是回到 Mac 上敲键盘。整套同步走低功耗蓝牙（BLE），不依赖 Wi-Fi、云端服务或后台常驻守护进程。
+
+## 界面长什么样
 
 <p align="center">
   <img src="docs/images/mac-panel.png" width="250" alt="Mac 菜单栏面板">
@@ -14,20 +30,26 @@
   <img src="docs/images/classic-detail.png" width="250" alt="X4 Classic 会话详情">
 </p>
 
-<p align="center"><sub>左：Mac 菜单栏面板 · 中 &amp; 右：X4 Classic 480×800 模拟器画面（示例会话）</sub></p>
+<p align="center"><sub>左：Mac 菜单栏面板 · 中 &amp; 右：X4 Classic 480×800 画面（示例会话）</sub></p>
+
+- **「待授权」与「待回复」反黑置顶**：不管开了多少窗口，需要你拍板的那条永远排在最上面，后面依次是「失败」「运行中」「本轮结束」和「未知」。
+- **单机也能直接用**：不连墨水屏、或者出门没带设备时，Mac 菜单栏上的面板和角标计数照常工作。
 
 ## 它是怎么串起来的
 
-```mermaid
-flowchart LR
-    A["Claude Code<br/>本地会话 + Hooks"] --> B["Magpie CLI<br/>每 8 秒读取会话列表"]
-    B --> C["InkPerch.app<br/>Mac 菜单栏看板"]
-    C -- "BLE 分片快照" --> D["X4 Classic<br/>列表 · 详情 · 锁屏 · 小组件"]
-```
+<p align="center">
+  <img src="docs/images/workflow.jpg" width="720" alt="InkPerch 工作流：Mac 通过 BLE 同步到 X4 Classic">
+</p>
 
 - **Magpie 负责发现会话**：调用本机 `magpie sessions --limit 100 --json`，筛选近 24 小时内的 Claude Code 会话。
-- **Claude Code Hooks 补充实时状态**：区分 `运行中`、`待授权`、`待回复`、`本轮结束` 和 `失败`，不接墨水屏也可以直接看 Mac 菜单栏。
+- **Claude Code Hooks 补充实时状态**：区分 `运行中`、`待授权`、`待回复`、`本轮结束` 和 `失败`。
 - **BLE 只传最小摘要**：每次同步只发送短编号、项目简称/别名、状态、时间和当前工具名，不传代码、对话内容或完整路径（详见 [BLE 协议](PROTOCOL.md)）。
+
+<p align="center">
+  <img src="docs/images/states-strip.png" width="720" alt="X4 Classic 三种空/异常状态插画：等待连接、暂无活跃会话、已断开或数据源不可用">
+</p>
+
+<p align="center"><sub>设备内置的 1-bit 木刻风状态插画，断连时保留最后一帧画面并在顶栏标出上次同步时间</sub></p>
 
 ## 快速开始（Mac 端）
 
@@ -52,7 +74,7 @@ open "dist/darwin-$(go env GOARCH)/InkPerch.app"
 如果同一个项目同时开了多个会话，面板会用不同的 `#短编号` 区分；嫌目录名太长或者不想在屏幕上暴露真实项目名，可以在 `•••` → **项目别名** 里改个简称。
 
 <details>
-<summary>面板上的几种常见状态说明 & 数据路径</summary>
+<summary>面板上的几种常见状态说明 &amp; 数据路径</summary>
 
 - **数据源不可用**：`magpie` 命令行调用失败或路径没找到。默认优先读取 `INKPERCH_MAGPIE` 环境变量，其次是 `/Applications/Magpie.app/Contents/MacOS/magpie` 和 `PATH` 中的 `magpie`。（注：不要手动给查询命令加 `--days`，部分版本的 Magpie 加了会返回用量统计而不是列表。）
 - **未知**：能读到会话，但还没有收到过 Hook 事件；启用 Hooks 后再跑一轮新任务就会开始更新。
@@ -68,23 +90,23 @@ open "dist/darwin-$(go env GOARCH)/InkPerch.app"
 
 ### 在 InkApp Studio 里预览
 
-Studio 模拟器本身不带蓝牙，不能直接打开声明了 `ble` 权限的正式工程。可以先生成一份去掉蓝牙依赖的预览工程：
+Studio 模拟器本身不带蓝牙，正式工程在模拟器里会显示「蓝牙不可用」；如果想看带 7 条示例数据的交互效果，可以先生成一份模拟版预览工程：
 
 ```sh
 make xtapp-preview
 ```
 
-把生成的 `build/xtapp-preview/` 交给 `run_xtapp_preview`（设备选 `x4_classic`）即可看到效果。预览内置了 7 条模拟会话，按**左键**可以轮流切换「正常看板 / 已断开 / 数据源不可用 / 空列表」四种画面。
+把生成的 `build/xtapp-preview/` 交给 `run_xtapp_preview`（设备选 `x4_classic`）即可看到效果。按**左键**可以轮流切换「正常看板 / 已断开 / 数据源不可用 / 空列表」四种画面。
 
 ### 打包与真机使用
 
-如果设备环境支持 XTAPP API 2.25+ 和 BLE，可以用官方打包脚本打成 `.xtapp`：
+如果设备环境支持 XTAPP API 2.25+ 和 BLE，可以直接通过 Studio 推送到设备，或者用官方打包脚本打成 `.xtapp`：
 
 ```sh
 make xtapp PACKAGER=/你的路径/tools/lua_app_packager/pack.py
 ```
 
-产物在 `dist/InkPerch.xtapp`。在设备上打开 InkPerch 并保持在前台，回到 Mac 面板点「扫描设备」连接即可（按服务 UUID 匹配，连上并收齐第一份快照后状态会变成「已连接」）。
+产物在 `dist/InkPerch.xtapp`。在设备上打开 InkPerch 并保持在前台，回到 Mac 面板点「扫描设备」连接即可（支持按服务 UUID 或设备名 `InkPerch` 发现，连上并收齐第一份快照后状态会变成「已连接」）。
 
 - **按键操作**：`↑ / ↓` 选会话或翻页，`OK` 看详情，`返回` 回列表或退出，`右键` 开关「桌面常驻」（会额外耗电）。
 - **锁屏与桌面组件**：支持对应能力的宿主上，`左键` 可设为默认锁屏，同时提供 `1×1`、`2×1`、`2×2` 三种桌面组件。锁屏和组件展示的是上次同步写入的摘要，熄屏休眠期间不会在后台继续连蓝牙。
@@ -104,7 +126,7 @@ mise exec -- make check
 ```
 
 <details>
-<summary>常用 Make 目标 & 仓库目录一览</summary>
+<summary>常用 Make 目标 &amp; 仓库目录一览</summary>
 
 | 命令 | 说明 |
 | --- | --- |
@@ -138,6 +160,6 @@ mise exec -- make check
 
 ## 参与贡献 & 其它
 
-欢迎提 Issue 或 PR，改动前可以先看一眼 [贡献指南](CONTRIBUTING.md)。目前仓库暂未指定开源许可证。
+欢迎提 Issue 或 PR，改动前可以先看一眼 [贡献指南](CONTRIBUTING.md)。
 
 相关参考：[Claude Code Hooks](https://code.claude.com/docs/en/hooks) · [Magpie](https://github.com/yetone/magpie) · [MyGo](https://github.com/egoist/mygo) · [TinyGo Bluetooth](https://github.com/tinygo-org/bluetooth) · [InkApp 文档](https://inkapp.xteink.cn/docs/v2-spec-31)
