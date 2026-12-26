@@ -1,6 +1,6 @@
 # InkPerch BLE 协议 v1
 
-BLE 接口自 InkApp API 2.19 提供，当前应用包按 Studio 推荐声明 API 2.42，要求 X4 Classic 宿主支持该版本及 BLE。电脑是 GATT Central，XTAPP 是 Peripheral；不配对、不加密、不回传操作。
+BLE 接口自 InkApp API 2.19 提供，桌面组件自 API 2.25 提供，当前应用包声明 API 2.25，要求 X4 Classic 宿主支持该版本及 BLE。电脑是 GATT Central，XTAPP 是 Peripheral；不配对、不加密、不回传操作。
 
 - 广播名：`InkPerch`
 - 服务：`3c2d6801-91ad-43ee-872d-17763301ab10`

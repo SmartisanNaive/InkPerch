@@ -64,7 +64,7 @@ open "dist/darwin-$(go env GOARCH)/InkPerch.app"
 ## X4 Classic 墨水屏端
 
 > [!NOTE]
-> 设备端使用了 XTAPP API 2.42 的 BLE 外设能力。按 InkApp 文档说明，API 2.x 应用需要设备刷入**甘草固件**才能安装运行；如果手头机器还是原厂固件，可以先用 Mac 面板或通过下面的 Studio 模拟器看效果。
+> 设备端声明 XTAPP API 2.25（用到了 BLE 和桌面组件）。按 InkApp 文档说明，API 2.x 应用需要设备刷入**甘草固件**才能安装运行；如果手头机器还是原厂固件，可以先用 Mac 面板或通过下面的 Studio 模拟器看效果。
 
 ### 在 InkApp Studio 里预览
 
@@ -78,7 +78,7 @@ make xtapp-preview
 
 ### 打包与真机使用
 
-如果设备环境已支持 XTAPP API 2.42 和 BLE，可以用官方打包脚本打成 `.xtapp`：
+如果设备环境支持 XTAPP API 2.25+ 和 BLE，可以用官方打包脚本打成 `.xtapp`：
 
 ```sh
 make xtapp PACKAGER=/你的路径/tools/lua_app_packager/pack.py
